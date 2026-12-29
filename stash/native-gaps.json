@@ -1,0 +1,3 @@
+[
+  "@chttp/router/dist/esm/index.js: SC2020 'listen with a runtime options object or pipe path' is part of the standard library types but has no scriptc lowering yet"
+]

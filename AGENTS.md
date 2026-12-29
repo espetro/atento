@@ -8,6 +8,7 @@ Rules: pnpm only, TypeScript, no LLM outside `packages/enrich`, no hardcoded pro
 
 - Desktop shell, dev app, packaging and install: `apps/desktop/AGENTS.md`
 - Service harness (lifecycle CLI, scheduler, serve): `apps/harness/AGENTS.md`
+- Stash hub (new build, own toolchain and lockfile): `stash/AGENTS.md`
 - UI (Svelte, tokens, sidebar, screens): `packages/ui/AGENTS.md`
 
 ## Builds and releases

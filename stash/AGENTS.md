@@ -1,0 +1,48 @@
+# Stash hub
+
+The self-hostable program that holds the library, receives saves and serves changes. Plan: `../.agents/plans/2026-12-29-stash-phone-to-laptop.md`. This folder is a separate project with its own lockfile and toolchain. It shares no code with Atento.
+
+## Commands
+
+- `pnpm check`: types, lint, format and tests, all at once, in about a second. Run it after every edit. It prints one line per check and details only on failure.
+- `pnpm fix`: lint fixes and formatting.
+- `pnpm gate`: `check`, then the native build, the same HTTP tests against the compiled binary, and wider random tests. Run it before saying something works. On a shared machine use `coordinate run -- pnpm gate`.
+- `pnpm mutants`: plants known bugs and expects `check` to catch each one. Run it after changing tests or lint rules.
+- `pnpm hooks:install`: runs the gate before a push that changes this folder.
+
+CI runs `gate` and `mutants` on Linux and macOS.
+
+## Layout
+
+Imports point inwards, and lint enforces it.
+
+- `src/domain`: types, validation and the `Library` interface. Pure.
+- `src/library`: storage. SQLite today.
+- `src/http`: routes, page and Node adapter. Knows `Library`, never SQLite.
+- `src/main.ts`: puts them together.
+- `shortcut`: generates the iPhone Shortcut. See its README.
+
+## Rules
+
+- A reply contains `saved` only when the save is on disk. The phone deletes its copy when it sees that word. `/v1/queue` lists the saved IDs there and hands every other line back in `refused`.
+- Never report a conflict as saved. Never drop a change silently.
+- Parse everything that comes from outside, database rows included, with a valibot schema. Use branded types for IDs, links and revisions, not bare strings and numbers.
+- Expected outcomes are discriminated unions. Throw only for bugs and broken environments.
+- Anything that needs closing implements `Symbol.dispose` or `Symbol.asyncDispose` and is held with `using`.
+- Released migrations are never edited. Append a new one.
+- When a bug gets past the checks, add a failing test first, then add the bug to `scripts/mutants.ts`.
+- Do not weaken a check to make it pass. Changing `native-gaps.json`, a lint rule or a planted bug needs a reason in the commit message.
+
+## Native build (scriptc 0.6.0)
+
+A program can build and still throw at runtime, so only the tests against the binary count.
+
+- Hono 5.0.6 builds, then fails on its first request with every router tried. Use `@chttp/router`.
+- valibot 1.6.0 works, except `minValue`, which throws at startup. Use `v.check`.
+- effect 4.2.2 throws on import. effect 4.1.5 works with the patch in `coordinate/patches`. The hub does not need it. Revisit for the enricher, where retries and concurrency would pay for it.
+- `node:sqlite`, `node:http`, `using` and `await using` compile natively.
+- `@chttp/router` 0.6.0 reads bodies in `app.handler()` without a size limit and corrupts characters split across chunks, so `src/http/server.ts` reads them itself.
+
+## Running copy on this Mac
+
+oxmgr runs `~/.local/share/stash/bin/stash-hub` as `stash-hub` on `127.0.0.1:4780`, and `tailscale serve` publishes it to the tailnet on port 8444. To update it: `pnpm gate`, `install -m 755 bin/stash-hub ~/.local/share/stash/bin/stash-hub`, `oxmgr restart stash-hub`. After `oxmgr stop`, bring it back with `restart` too: `start` registers a new process and fails.

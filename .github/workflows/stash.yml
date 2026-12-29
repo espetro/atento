@@ -1,0 +1,40 @@
+name: Stash
+
+on:
+  push:
+    branches: [main]
+    paths: [stash/**, .github/workflows/stash.yml]
+  pull_request:
+    paths: [stash/**, .github/workflows/stash.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stash-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: stash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: stash/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: stash/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm gate
+      - run: pnpm mutants
