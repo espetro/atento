@@ -16,6 +16,25 @@ const isWebUrl = (text: string): boolean => {
 export const WebUrl = v.pipe(v.string(), v.check(isWebUrl, "not a web link"), v.brand("WebUrl"));
 export type WebUrl = v.InferOutput<typeof WebUrl>;
 
+/**
+ * A page passed through on the way to something else: search results, a sign-in or account page,
+ * the owner's own mail or files. It is kept, ranked low and never enriched. Worked out from the
+ * address each time, so a better rule applies to what is already stored.
+ */
+export const isLookup = (link: string): boolean => {
+  if (!URL.canParse(link)) return false;
+  const url = new URL(link);
+  const host = url.hostname.replace(/^www\./, "");
+  if (/^(accounts|login|mail|drive|nid)\./.test(host)) return true;
+  if (/\/(login|signin|sign-in|nidlogin|authwall|account)([./]|$)/i.test(url.pathname)) return true;
+  const searched = ["q", "query", "search_query", "k"].some((name) => url.searchParams.has(name));
+  if (!searched) return false;
+  if (/(^|\.)(google\.[a-z.]+|duckduckgo\.com|bing\.com)$/.test(host) && url.pathname === "/") {
+    return true;
+  }
+  return /\/(search|results|s)\/?$/.test(url.pathname);
+};
+
 /** An ISO 8601 date and time with an offset, which is what iOS Shortcuts writes. */
 const isTimestamp = (text: string): boolean =>
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:?\d{2})$/.test(text) &&

@@ -53,6 +53,14 @@ A program can build and still throw at runtime, so only the tests against the bi
 
 oxmgr runs `~/.local/share/stash/bin/stash-hub` as `stash-hub` on `127.0.0.1:4780`, and `tailscale serve` publishes it to the tailnet on port 8444. To update it: `pnpm gate`, `install -m 755 bin/stash-hub ~/.local/share/stash/bin/stash-hub`, `oxmgr restart stash-hub`. After `oxmgr stop`, bring it back with `restart` too: `start` registers a new process and fails.
 
+## Adding many links
+
+`pnpm add-links <file>...` finds the links in any text file and shows what it would add; `--write` adds them through the running hub. It leaves out links already there (ignoring tracking parameters). Imported links are dated the moment of the import, because a list of links carries no dates.
+
+## Lookups
+
+`isLookup` in `src/domain/item.ts` picks out search results, sign-in and account pages, and the owner's mail and files. `/v1/changes` marks them `lookup: true`. They are kept, ranked below everything else and never enriched. Every other stashed link is meant to be unpacked by the enricher.
+
 ## Backup
 
 Litestream runs next to the hub and copies each change to `STASH_BACKUP` within about a second. It keeps 30 days, so a mistake can be undone too. `litestream.yml` works for a folder, S3 or SFTP.
