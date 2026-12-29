@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createRouter } from "@chttp/router";
 import type { App, CtxCore } from "@chttp/router";
 import * as v from "valibot";
-import { Revision, Save } from "../domain/item.ts";
+import { parseSave, Revision } from "../domain/item.ts";
 import type { Library } from "../domain/library.ts";
 import { PAGE, PAGE_POLICY } from "./page.ts";
 
@@ -47,9 +47,8 @@ export const createApp = (options: AppOptions): App => {
   // "saved" appears only when it is safe for the sender to delete its copy.
   app.post("/v1/inbox", (c: CtxCore) => {
     if (!authorised(c)) return refuse(c, 401, "unauthorised");
-    const parsed = v.safeParse(Save, parseJson(c.req.body()));
-    if (!parsed.success) return refuse(c, 400, "expected id, url and savedAt");
-    const save: Save = parsed.output;
+    const save = parseSave(parseJson(c.req.body()));
+    if (save === null) return refuse(c, 400, "expected url, savedAt and suffix");
     const outcome = library.save(save, now());
     switch (outcome.kind) {
       case "stored":
@@ -71,9 +70,9 @@ export const createApp = (options: AppOptions): App => {
     let refused = "";
     for (const line of lines) {
       if (line.trim() === "") continue;
-      const parsed = v.safeParse(Save, parseJson(line));
-      if (parsed.success && library.save(parsed.output, now()).kind !== "conflict") {
-        saved.push(parsed.output.id);
+      const save = parseSave(parseJson(line));
+      if (save !== null && library.save(save, now()).kind !== "conflict") {
+        saved.push(save.id);
       } else {
         refused += `${line}\n`;
       }

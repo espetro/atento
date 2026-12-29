@@ -17,6 +17,8 @@
     "mutants": "node scripts/mutants.ts",
     "gate:accept": "node scripts/native-coverage.ts --accept",
     "build": "scriptc build src/main.ts -o bin/stash-hub",
+    "queries": "node scripts/queries.ts",
+    "shortcut": "node shortcut/build.ts",
     "start": "node src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test test/*.test.ts"
@@ -31,6 +33,7 @@
     "oxfmt": "0.85.0",
     "oxlint": "1.100.0",
     "oxlint-tsgolint": "7.1.2000",
+    "reylo": "0.13.0",
     "scriptc": "0.6.0",
     "typescript": "7.1.2"
   }

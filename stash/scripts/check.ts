@@ -40,6 +40,7 @@ const fast: readonly Task[] = [
     command: bin("oxfmt"),
     args: ["--check", "src", "test", "scripts", "shortcut"],
   },
+  { name: "queries", command: node, args: ["scripts/queries.ts", "--check"] },
   { name: "tests", command: node, args: ["--test", "test/*.test.ts"], isTest: true },
 ];
 
