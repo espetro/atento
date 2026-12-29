@@ -141,6 +141,12 @@ const MUTANTS: readonly Mutant[] = [
     to: "",
   },
   {
+    bug: "a damaged copy in Drive counts as a backup",
+    file: "scripts/offsite.ts",
+    from: "!== sha256(data)) {",
+    to: '=== "never") {',
+  },
+  {
     bug: "the domain does I/O",
     file: "src/domain/item.ts",
     from: 'import * as v from "valibot";',

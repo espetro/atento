@@ -60,3 +60,8 @@ Litestream runs next to the hub and copies each change to `STASH_BACKUP` within 
 - Run: `STASH_DATA_DIR=... STASH_BACKUP=file:///... litestream replicate -config litestream.yml`
 - Restore: stop the hub and Litestream, then run `litestream restore -config litestream.yml -o /new/place/library.db $STASH_DATA_DIR/library.db` with the same variables. Add `-timestamp 2026-12-29T12:00:00Z` for an earlier moment. Check the result before moving it into place, and never copy it over a library that is in use.
 - The token is not in the backup.
+
+A copy on the same disk does not survive losing it, so `scripts/offsite.ts` also puts a gzipped snapshot in Google Drive, through an MCP gateway that serves the Google Workspace tools. It looks every hour, uploads when the library changed and the last copy is at least 6 hours old, and reads each upload back before counting it. So losing the disk can lose the last 6 hours or so. Nothing deletes old snapshots. The snapshot is not encrypted.
+
+- Set `STASH_DATA_DIR`, `STASH_MCP_URL` (the gateway's Google endpoint), `STASH_DRIVE_FOLDER_ID` and either `STASH_MCP_KEY` or `STASH_MCP_KEYCHAIN`. Then `node scripts/offsite.ts`, or add `--once` for a single round. On the laptop, oxmgr runs a copy from `~/.local/share/stash/offsite.ts` as `stash-offsite`; after changing the script, copy it there and `oxmgr restart stash-offsite`.
+- Restore: download the newest file from the Drive folder, `gunzip` it, and use it as `library.db` with the hub stopped.

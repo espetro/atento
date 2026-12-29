@@ -24,7 +24,8 @@ test("a library restored from the backup has every save and carries on from ther
   const copy = join(restored.path, "library.db");
   const library = join(original.path, "library.db");
   const readCopy = async (): Promise<string[]> => {
-    rmSync(copy, { force: true });
+    // The last look leaves a journal behind, which does not belong to the next copy.
+    for (const suffix of ["", "-wal", "-shm"]) rmSync(`${copy}${suffix}`, { force: true });
     spawnSync(litestream, ["restore", "-config", "litestream.yml", "-o", copy, library], { env });
     if (!existsSync(copy)) return [];
     await using hub = await startHub(restored.path);
@@ -36,15 +37,27 @@ test("a library restored from the backup has every save and carries on from ther
     await using hub = await startHub(original.path);
     const backingUp = spawn(litestream, ["replicate", "-config", "litestream.yml"], {
       env,
-      stdio: "ignore",
+      stdio: ["ignore", "pipe", "pipe"],
     });
+    let log = "";
+    for (const stream of [backingUp.stdout, backingUp.stderr]) {
+      stream.on("data", (chunk: Buffer) => {
+        log += chunk.toString();
+      });
+    }
     try {
       for (let n = 0; n < COUNT; n++) {
         // oxlint-disable-next-line no-await-in-loop -- one at a time, so the order is known
         assert.equal((await hub.post(sentSave(n))).status, 201);
       }
-      // The backup is promised within seconds, not at once.
-      await wait(4000);
+      // The backup is promised within seconds, not at once, and a busy machine takes longer.
+      const deadline = Date.now() + 30_000;
+      // oxlint-disable-next-line no-await-in-loop -- looking again is the point
+      while ((await readCopy()).length < COUNT) {
+        assert.ok(Date.now() < deadline, `The replica never caught up. Litestream said:\n${log}`);
+        // oxlint-disable-next-line no-await-in-loop
+        await wait(500);
+      }
     } finally {
       backingUp.kill("SIGKILL");
     }
