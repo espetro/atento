@@ -135,6 +135,12 @@ const MUTANTS: readonly Mutant[] = [
     to: 'if sent contains "{"',
   },
   {
+    bug: "a push skips the gate",
+    file: "hooks/pre-push",
+    from: ' || [ -n "${local_sha:-}" ]',
+    to: "",
+  },
+  {
     bug: "the domain does I/O",
     file: "src/domain/item.ts",
     from: 'import * as v from "valibot";',
@@ -161,6 +167,7 @@ const attempt = async (mutant: Mutant): Promise<boolean> => {
       "test",
       "scripts",
       "shortcut",
+      "hooks",
       "package.json",
       "tsconfig.json",
       ".oxlintrc.json",
