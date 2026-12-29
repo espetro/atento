@@ -42,8 +42,8 @@ const action = (name: string, parameters: { readonly [key: string]: Value } = {}
   WFWorkflowActionParameters: parameters,
 });
 
-/** `test` is 8 for "begins with" (needs `value`), 100 for "has any value", 101 for "has none". */
-const when = (group: number, input: Token, test: 8 | 100 | 101, value?: string): Value =>
+/** `test`: 8 "begins with" and 99 "contains" need `value`; 100 "has any value", 101 "has none". */
+const when = (group: number, input: Token, test: 8 | 99 | 100 | 101, value?: string): Value =>
   action("conditional", {
     GroupingIdentifier: id(group),
     WFControlFlowMode: 0,
@@ -56,15 +56,20 @@ const otherwise = (group: number): Value =>
 const endWhen = (group: number): Value =>
   action("conditional", { GroupingIdentifier: id(group), WFControlFlowMode: 2 });
 
+/** Shortcuts remembers "Always Allow" per action id, so an action without one can ask every time. */
+let lastOwnId = 900;
+const ownId = (): string => id(++lastOwnId);
+
 /** Global, so waiting links outlive this Shortcut being replaced. Needs iOS 27. */
 const queue = { WFStoredContentKey: "stash-queue", WFStoredContentGlobalValue: true };
 const readQueue = (n: number): Value => action("getstoredcontent", { UUID: id(n), ...queue });
 /** The input must be a text field holding exactly one value, or it imports as empty. */
 const writeQueue = (from: Token): Value =>
-  action("setstoredcontent", { WFInput: text(from), ...queue });
+  action("setstoredcontent", { UUID: ownId(), WFInput: text(from), ...queue });
 
 const notify = (...body: readonly (string | Token)[]): Value =>
   action("notification", {
+    UUID: ownId(),
     WFNotificationActionTitle: "Stash",
     WFNotificationActionBody: text(...body),
     WFNotificationActionSound: false,
@@ -79,6 +84,8 @@ const withoutSpaces = (n: number, from: Token): Value =>
     WFReplaceTextRegularExpression: true,
   });
 
+const TITLE = "Links waiting to be sent:\n";
+
 const actions: readonly Value[] = [
   action("gettext", { UUID: id(1), WFTextActionText: "" }),
   action("gettext", { UUID: id(2), WFTextActionText: "" }),
@@ -89,7 +96,7 @@ const actions: readonly Value[] = [
   // The queue is text: this first line, then one line per waiting link. It is never stored empty.
   readQueue(3),
   when(100, result(3, "Stored Content"), 101),
-  action("gettext", { UUID: id(4), WFTextActionText: "Links waiting to be sent:\n" }),
+  action("gettext", { UUID: id(4), WFTextActionText: TITLE }),
   writeQueue(result(4, "Text")),
   endWhen(100),
 
@@ -142,23 +149,13 @@ const actions: readonly Value[] = [
   endWhen(102),
   action("repeat.each", { GroupingIdentifier: id(101), WFControlFlowMode: 2 }),
 
-  // Sends everything waiting, older saves included. A failed request stops here, links still stored.
+  // Sends the whole queue in one request. If that fails the run stops here, links still stored.
   readQueue(12),
-  action("text.split", {
-    UUID: id(13),
-    text: attach(result(12, "Stored Content")),
-    WFTextSeparator: "New Lines",
-  }),
-  action("repeat.each", {
-    GroupingIdentifier: id(103),
-    WFControlFlowMode: 0,
-    WFInput: attach(result(13, "Split Text")),
-  }),
-  action("gettext", { UUID: id(14), WFTextActionText: text(variable("Repeat Item")) }),
-  when(104, result(14, "Text"), 8, "{"),
+  action("gettext", { UUID: id(14), WFTextActionText: text(result(12, "Stored Content")) }),
+  when(104, result(14, "Text"), 99, "{"),
   action("downloadurl", {
     UUID: id(15),
-    WFURL: text(result(19, "Updated Text"), "/v1/inbox"),
+    WFURL: text(result(19, "Updated Text"), "/v1/queue"),
     ShowHeaders: true,
     WFHTTPMethod: "POST",
     WFHTTPHeaders: {
@@ -176,29 +173,45 @@ const actions: readonly Value[] = [
     WFHTTPBodyType: "File",
     WFRequestVariable: attach(result(14, "Text")),
   }),
+  action("gettext", { UUID: id(21), WFTextActionText: text(result(15, "Contents of URL")) }),
+  when(105, result(21, "Text"), 99, '"saved"'),
   action("getvalueforkey", {
     UUID: id(16),
     WFInput: attach(result(15, "Contents of URL")),
-    WFDictionaryKey: "saved",
+    WFDictionaryKey: "refused",
   }),
-  // Only a confirmed save leaves the queue. Read it again first: another run may have added to it.
-  when(105, result(16, "Dictionary Value"), 100),
+  // What is left: links added by another run meanwhile, and links the hub handed back.
   readQueue(17),
   action("text.replace", {
     UUID: id(18),
     WFInput: text(result(17, "Stored Content")),
-    WFReplaceTextFind: text(result(14, "Text"), "\n"),
+    WFReplaceTextFind: text(result(14, "Text")),
     WFReplaceTextReplace: "",
     WFReplaceTextRegularExpression: false,
     WFReplaceTextCaseSensitive: true,
   }),
-  writeQueue(result(18, "Updated Text")),
-  notify("Link saved"),
+  action("gettext", {
+    UUID: id(22),
+    WFTextActionText: text(result(18, "Updated Text"), result(16, "Dictionary Value")),
+  }),
+  when(106, result(22, "Text"), 99, "{"),
+  action("gettext", { UUID: id(23), WFTextActionText: text(TITLE, result(22, "Text")) }),
+  writeQueue(result(23, "Text")),
+  otherwise(106),
+  // Stored text remembers which apps it came from and how many items, even once they are removed.
+  // Starting from new text keeps that count, and the permission it needs, from growing for ever.
+  action("gettext", { UUID: id(24), WFTextActionText: TITLE }),
+  writeQueue(result(24, "Text")),
+  endWhen(106),
+  when(107, result(16, "Dictionary Value"), 100),
+  notify("The hub refused some links. They are still waiting here."),
+  otherwise(107),
+  notify("Saved"),
+  endWhen(107),
   otherwise(105),
-  notify("Not saved yet, still waiting. The hub said: ", result(15, "Contents of URL")),
+  notify("Not saved yet. The hub did not answer properly, so your links are still waiting here."),
   endWhen(105),
   endWhen(104),
-  action("repeat.each", { GroupingIdentifier: id(103), WFControlFlowMode: 2 }),
   action("nothing"),
 ];
 
