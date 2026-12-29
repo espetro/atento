@@ -2,7 +2,7 @@
  * Checks the checks: plants one known bug at a time in a throwaway copy and expects `pnpm check` to fail.
  * Add a line here whenever a bug gets past the checks. Too slow for the inner loop; CI runs it.
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -12,20 +12,24 @@ type Mutant = {
   readonly file: string;
   readonly from: string;
   readonly to: string;
+  /** Runs `pnpm queries` too, so that the tests have to catch it and not the out-of-date check. */
+  readonly regenerate?: true;
 };
 
 const MUTANTS: readonly Mutant[] = [
   {
     bug: "a reused id overwrites a link",
-    file: "src/library/sqlite.ts",
-    from: "DO NOTHING",
-    to: "DO UPDATE SET url = excluded.url",
+    file: "src/library/queries/insert-item.sql",
+    from: "do nothing",
+    to: "do update set url = excluded.url",
+    regenerate: true,
   },
   {
     bug: "paging repeats an item",
-    file: "src/library/sqlite.ts",
-    from: "revision > ?",
-    to: "revision >= ?",
+    file: "src/library/queries/changes-since.sql",
+    from: "revision > :revision",
+    to: "revision >= :revision",
+    regenerate: true,
   },
   {
     bug: "paging stops early",
@@ -88,6 +92,49 @@ const MUTANTS: readonly Mutant[] = [
     to: "mode: 0o644",
   },
   {
+    bug: "a .sql file changes without its generated code",
+    file: "src/library/queries/find-item.sql",
+    from: "where id = :id",
+    to: "where id = :id limit 1",
+  },
+  {
+    bug: "a query names a column that does not exist",
+    file: "src/library/queries/find-item.sql",
+    from: "select url",
+    to: "select urll",
+  },
+  {
+    bug: "a revision is used twice after a deletion",
+    file: "src/library/queries/insert-item.sql",
+    from: "(select last_revision + 1 from history)",
+    to: "(select coalesce(max(revision), 0) + 1 from items)",
+    regenerate: true,
+  },
+  {
+    bug: "stored items and retries get different ids",
+    file: "src/library/schema.ts",
+    from: "substr(id, -3)",
+    to: "substr(id, 19, 3)",
+  },
+  {
+    bug: "old saves lose their milliseconds",
+    file: "src/domain/item.ts",
+    from: ".${id.slice(14, 17)}",
+    to: ".000",
+  },
+  {
+    bug: "the Shortcut sends a field the hub does not know",
+    file: "shortcut/stash.cherri",
+    from: '\\"suffix\\"',
+    to: '\\"sufix\\"',
+  },
+  {
+    bug: "the Shortcut compares with nothing",
+    file: "shortcut/stash.cherri",
+    from: 'if sent contains "savedAt"',
+    to: 'if sent contains "{"',
+  },
+  {
     bug: "the domain does I/O",
     file: "src/domain/item.ts",
     from: 'import * as v from "valibot";',
@@ -100,6 +147,11 @@ const MUTANTS: readonly Mutant[] = [
     to: 'test.skip("a phone',
   },
 ];
+
+// The copies are not folders that mise trusts, so they get the path of the real one.
+const cherri = spawnSync("mise", ["which", "cherri"], { encoding: "utf8" });
+if (cherri.status !== 0) throw new Error(`Run mise install first. ${cherri.stderr}`);
+const env = { ...process.env, STASH_CHERRI: cherri.stdout.trim() };
 
 const attempt = async (mutant: Mutant): Promise<boolean> => {
   const copy = mkdtempSync(join(tmpdir(), "stash-mutant-"));
@@ -127,7 +179,11 @@ const attempt = async (mutant: Mutant): Promise<boolean> => {
       target,
       source.replace(mutant.from, () => mutant.to),
     );
-    const child = spawn(process.execPath, ["scripts/check.ts"], { cwd: copy });
+    if (mutant.regenerate === true) {
+      const done = spawnSync(process.execPath, ["scripts/queries.ts"], { cwd: copy });
+      if (done.status !== 0) throw new Error(`${mutant.bug}: pnpm queries failed`);
+    }
+    const child = spawn(process.execPath, ["scripts/check.ts"], { cwd: copy, env });
     let output = "";
     child.stdout.on("data", (chunk: Buffer) => {
       output += chunk.toString();
