@@ -21,5 +21,6 @@
     "incremental": true,
     "tsBuildInfoFile": ".cache/tsbuildinfo"
   },
-  "include": ["src", "test", "scripts", "shortcut"]
+  "include": ["src", "test", "scripts", "shortcut"],
+  "exclude": ["src/web"]
 }

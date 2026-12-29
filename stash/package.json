@@ -18,6 +18,7 @@
     "mutants": "node scripts/mutants.ts",
     "gate:accept": "node scripts/native-coverage.ts --accept",
     "build": "scriptc build src/main.ts -o bin/stash-hub",
+    "page": "node scripts/page.ts",
     "queries": "node scripts/queries.ts",
     "shortcut": "node shortcut/build.ts",
     "start": "node src/main.ts",
