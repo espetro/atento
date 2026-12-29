@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-const STYLE = `body{font:16px/1.5 system-ui;margin:2rem auto;max-width:48rem;padding:0 1rem;color-scheme:light dark}li{margin:.5rem 0;overflow-wrap:anywhere}small{opacity:.7;display:block}`;
+const STYLE = `body{font:16px/1.5 system-ui;margin:2rem auto;max-width:48rem;padding:0 1rem;color-scheme:light dark}li{margin:.5rem 0;overflow-wrap:anywhere}small{opacity:.7;display:block}.lookup{opacity:.5}`;
 
 // Links are untrusted: they only ever reach the page through textContent and a checked href.
 const SCRIPT = `
@@ -12,7 +12,8 @@ const show = (item) => {
   if (/^https?:/i.test(item.url)) link.href = item.url;
   link.rel = "noreferrer";
   const wait = Math.max(0, Math.round((item.receivedAt - Date.parse(item.savedAt)) / 1000));
-  when.textContent = "Saved " + new Date(item.savedAt).toLocaleString() + ", arrived " + wait + " s later";
+  when.textContent = (item.lookup ? "Lookup · " : "") + "Saved " + new Date(item.savedAt).toLocaleString() + ", arrived " + wait + " s later";
+  if (item.lookup) row.className = "lookup";
   row.append(link, when);
   list.prepend(row);
 };

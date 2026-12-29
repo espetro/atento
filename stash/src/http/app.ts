@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createRouter } from "@chttp/router";
 import type { App, CtxCore } from "@chttp/router";
 import * as v from "valibot";
-import { parseSave, Revision } from "../domain/item.ts";
+import { isLookup, parseSave, Revision } from "../domain/item.ts";
 import type { Library } from "../domain/library.ts";
 import { PAGE, PAGE_POLICY } from "./page.ts";
 
@@ -87,7 +87,11 @@ export const createApp = (options: AppOptions): App => {
     if (!parsed.success) return refuse(c, 400, "since must be a revision");
     const revision: Revision = parsed.output;
     c.header("cache-control", "no-store");
-    return c.json(library.changesSince(revision, PAGE_SIZE));
+    const page = library.changesSince(revision, PAGE_SIZE);
+    const items = page.items.map((item) =>
+      isLookup(item.url) ? Object.assign({ lookup: true }, item) : item,
+    );
+    return c.json({ items, next: page.next, more: page.more });
   });
 
   app.notFound((c: CtxCore) => refuse(c, 404, "not found"));

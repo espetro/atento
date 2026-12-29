@@ -10,6 +10,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "add-links": "node scripts/add-links.ts",
     "check": "node scripts/check.ts",
     "fix": "oxlint -c .oxlintrc.json --fix src test scripts shortcut; oxfmt src test scripts shortcut",
     "gate": "node scripts/check.ts --gate",
