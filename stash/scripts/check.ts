@@ -58,6 +58,13 @@ const thorough: readonly Task[] = [
     isTest: true,
   },
   {
+    name: "backup and restore",
+    command: node,
+    args: ["--test", "test/backup.gate.ts"],
+    env: { STASH_HUB_BIN: `${process.cwd()}/bin/stash-hub` },
+    isTest: true,
+  },
+  {
     name: "wider random tests",
     command: node,
     args: ["--test", "test/library.test.ts"],

@@ -1,0 +1,9 @@
+# Copies the library to STASH_BACKUP within about a second of each save. See "Backup" in AGENTS.md.
+# STASH_BACKUP is a URL: file:///absolute/folder, s3://bucket/path or sftp://user@host/path.
+snapshot:
+  interval: 24h
+  retention: 720h # any moment of the last 30 days can be restored
+dbs:
+  - path: ${STASH_DATA_DIR}/library.db
+    replica:
+      url: ${STASH_BACKUP}
