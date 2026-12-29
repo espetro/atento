@@ -61,6 +61,26 @@ export const createApp = (options: AppOptions): App => {
     }
   });
 
+  // The phone's whole queue: a title line, then one save per line. Every line after the title is
+  // either on disk and listed in "saved", or handed back word for word in "refused".
+  app.post("/v1/queue", (c: CtxCore) => {
+    if (!authorised(c)) return refuse(c, 401, "unauthorised");
+    const lines = c.req.body().split(/\r?\n/);
+    if (!(lines[0] ?? "").startsWith("{")) lines.shift();
+    const saved: string[] = [];
+    let refused = "";
+    for (const line of lines) {
+      if (line.trim() === "") continue;
+      const parsed = v.safeParse(Save, parseJson(line));
+      if (parsed.success && library.save(parsed.output, now()).kind !== "conflict") {
+        saved.push(parsed.output.id);
+      } else {
+        refused += `${line}\n`;
+      }
+    }
+    return c.json(refused === "" ? { saved } : { saved, refused });
+  });
+
   app.get("/v1/changes", (c: CtxCore) => {
     if (!authorised(c)) return refuse(c, 401, "unauthorised");
     const since = c.req.query("since") ?? "0";

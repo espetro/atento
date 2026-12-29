@@ -24,7 +24,7 @@ Imports point inwards, and lint enforces it.
 
 ## Rules
 
-- A reply contains `saved` only when the save is on disk. The phone deletes its copy when it sees that word.
+- A reply contains `saved` only when the save is on disk. The phone deletes its copy when it sees that word. `/v1/queue` lists the saved IDs there and hands every other line back in `refused`.
 - Never report a conflict as saved. Never drop a change silently.
 - Parse everything that comes from outside, database rows included, with a valibot schema. Use branded types for IDs, links and revisions, not bare strings and numbers.
 - Expected outcomes are discriminated unions. Throw only for bugs and broken environments.

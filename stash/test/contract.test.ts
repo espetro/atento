@@ -76,6 +76,51 @@ test("a bad save is refused and never confirmed", async () => {
   assert.ok(bodies.every((body) => !("saved" in body)));
 });
 
+const sendQueue = (body: string, token = TOKEN): Promise<Response> =>
+  fetch(`${hub.url}/v1/queue`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}` },
+    body,
+  });
+const line = (value: unknown): string => `${JSON.stringify(value)}\n`;
+
+test("a queue is saved in one request, and sending it again changes nothing", async () => {
+  const body = `Links waiting to be sent:\n${line(save("queue-one-1"))}${line(save("queue-one-2", "https://example.com/ñ"))}`;
+  const expected = { saved: ["queue-one-1", "queue-one-2"] };
+  const first = await sendQueue(body);
+  assert.equal(first.status, 200);
+  assert.deepEqual(await first.json(), expected);
+  const once = await pageOf(await hub.changes());
+  assert.equal(once.items.filter((item) => item.id.startsWith("queue-one-")).length, 2);
+  assert.deepEqual(await (await sendQueue(body)).json(), expected);
+  assert.deepEqual(await pageOf(await hub.changes()), once);
+});
+
+test("a queue hands back every line it did not save", async () => {
+  await hub.post(save("queue-two-1"));
+  const conflict = line(save("queue-two-1", "https://example.com/other"));
+  const script = line(save("queue-two-2", "javascript:alert(1)"));
+  const reply = await sendQueue(
+    `title\n${conflict}not json\n\n${script}${line(save("queue-two-3"))}`,
+  );
+  assert.deepEqual(await reply.json(), {
+    saved: ["queue-two-3"],
+    refused: `${conflict}not json\n${script}`,
+  });
+});
+
+test("a queue without a title keeps its first link, and an empty one is fine", async () => {
+  const reply = await sendQueue(line(save("queue-three-1")));
+  assert.deepEqual(await reply.json(), { saved: ["queue-three-1"] });
+  assert.deepEqual(await (await sendQueue("title\n")).json(), { saved: [] });
+});
+
+test("a queue needs the token", async () => {
+  const reply = await sendQueue(line(save("queue-four-1")), `${TOKEN}x`);
+  assert.equal(reply.status, 401);
+  assert.equal("saved" in ((await reply.json()) as object), false);
+});
+
 test("everything except the empty page and health needs the token", async () => {
   const wrong = [undefined, "", TOKEN, "Bearer ", `Bearer ${TOKEN}x`, `bearer ${TOKEN}`];
   const statuses = await Promise.all(
@@ -118,7 +163,7 @@ test("a revision must be a whole number", async () => {
 test("unknown paths, wrong methods and oversized bodies are refused", async () => {
   assert.equal((await fetch(`${hub.url}/nope`)).status, 404);
   assert.equal((await fetch(`${hub.url}/v1/inbox`)).status, 405);
-  assert.equal((await hub.post("x".repeat(70_000))).status, 413);
+  assert.equal((await hub.post("x".repeat(1_100_000))).status, 413);
   assert.equal((await fetch(`${hub.url}/health`)).status, 200);
 });
 

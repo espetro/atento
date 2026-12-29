@@ -46,6 +46,18 @@ const MUTANTS: readonly Mutant[] = [
     to: "return c.json({ saved: save.id })",
   },
   {
+    bug: "a conflict inside a queue is confirmed as saved",
+    file: "src/http/app.ts",
+    from: '.kind !== "conflict"',
+    to: '.kind !== "never"',
+  },
+  {
+    bug: "a refused line in a queue is lost",
+    file: "src/http/app.ts",
+    from: "refused += `${line}\\n`",
+    to: 'refused += ""',
+  },
+  {
     bug: "any token is accepted",
     file: "src/http/app.ts",
     from: 'timingSafeEqual(digest(c.req.header("authorization") ?? ""), expected)',

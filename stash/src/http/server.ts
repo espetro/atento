@@ -2,7 +2,8 @@ import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { App } from "@chttp/router";
 
-const MAX_BODY_BYTES = 64 * 1024;
+/** A phone sends its whole queue at once, so this has to fit thousands of links. */
+const MAX_BODY_BYTES = 1024 * 1024;
 
 const reply = (res: ServerResponse, status: number, headers: string[], body: string): void => {
   res.statusCode = status;
