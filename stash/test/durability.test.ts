@@ -2,13 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { startHub, TempDir } from "./hub.ts";
+import { sentSave, startHub, TempDir } from "./hub.ts";
 
-const save = (n: number) => ({
-  id: `durable-${n}`,
-  url: `https://example.com/${n}`,
-  savedAt: "2026-12-29T12:00:00Z",
-});
+const save = (n: number) => sentSave(n, `https://example.com/${n}`);
 type Page = { items: { id: string; revision: number }[]; next: number; more: boolean };
 
 /** 32 at a time: macOS resets connections once 128 are waiting, which is not what this tests. */

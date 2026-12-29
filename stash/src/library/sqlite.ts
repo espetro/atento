@@ -3,17 +3,8 @@ import * as v from "valibot";
 import { ItemId, Revision, Timestamp, WebUrl } from "../domain/item.ts";
 import type { Item, Save } from "../domain/item.ts";
 import type { ChangePage, Library, SaveOutcome } from "../domain/library.ts";
-
-/** Append only. A released migration is never edited; its position is its version. */
-const MIGRATIONS: readonly string[] = [
-  `CREATE TABLE items (
-     id TEXT PRIMARY KEY,
-     url TEXT NOT NULL,
-     saved_at TEXT NOT NULL,
-     received_at INTEGER NOT NULL,
-     revision INTEGER NOT NULL UNIQUE
-   ) STRICT`,
-];
+import { changesSince, findItem, insertItem } from "./queries.ts";
+import { migrate } from "./schema.ts";
 
 const StoredItem = v.object({
   id: ItemId,
@@ -22,19 +13,6 @@ const StoredItem = v.object({
   received_at: v.number(),
   revision: Revision,
 });
-const Known = v.object({ url: v.string(), revision: Revision });
-const Version = v.object({ user_version: v.number() });
-
-const migrate = (db: DatabaseSync): void => {
-  const version = v.parse(Version, db.prepare("PRAGMA user_version").get()).user_version;
-  if (version > MIGRATIONS.length) {
-    throw new Error(`The library is at version ${version}, newer than this hub understands.`);
-  }
-  for (let i = version; i < MIGRATIONS.length; i++) {
-    db.exec(`BEGIN IMMEDIATE; ${MIGRATIONS[i] ?? ""}; PRAGMA user_version = ${i + 1}; COMMIT`);
-  }
-};
-
 const toItem = (row: unknown): Item => {
   const stored = v.parse(StoredItem, row);
   return {
@@ -60,29 +38,21 @@ export class SqliteLibrary implements Library {
 
   save(save: Save, receivedAt: number): SaveOutcome {
     // One statement, so it is atomic even if another process has the file open.
-    const inserted = this.#db
-      .prepare(
-        `INSERT INTO items (id, url, saved_at, received_at, revision)
-         VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(revision), 0) + 1 FROM items))
-         ON CONFLICT (id) DO NOTHING`,
-      )
-      .run(save.id, save.url, save.savedAt, receivedAt);
-    const known = v.parse(
-      Known,
-      this.#db.prepare("SELECT url, revision FROM items WHERE id = ?").get(save.id),
-    );
-    if (Number(inserted.changes) === 1) return { kind: "stored", revision: known.revision };
-    if (known.url === save.url) return { kind: "duplicate", revision: known.revision };
-    return { kind: "conflict" };
+    const inserted = insertItem(this.#db, {
+      id: save.id,
+      url: save.url,
+      savedAt: save.savedAt,
+      receivedAt,
+    });
+    const known = findItem(this.#db, { id: save.id });
+    if (known === null) throw new Error("A save disappeared as it was stored.");
+    const revision = v.parse(Revision, known.revision);
+    if (inserted === 1) return { kind: "stored", revision };
+    return known.url === save.url ? { kind: "duplicate", revision } : { kind: "conflict" };
   }
 
   changesSince(revision: Revision, limit: number): ChangePage {
-    const rows = this.#db
-      .prepare(
-        `SELECT id, url, saved_at, received_at, revision FROM items
-         WHERE revision > ? ORDER BY revision LIMIT ?`,
-      )
-      .all(revision, limit + 1);
+    const rows = changesSince(this.#db, { revision, limit: limit + 1 });
     const items: Item[] = [];
     for (const row of rows.slice(0, limit)) items.push(toItem(row));
     let next = revision;

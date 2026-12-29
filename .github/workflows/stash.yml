@@ -35,6 +35,10 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: stash/pnpm-lock.yaml
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          working_directory: stash
+          install_args: github:electrikmilk/cherri litestream
       - run: pnpm install --frozen-lockfile
       - run: pnpm gate
       - run: pnpm mutants

@@ -4,10 +4,13 @@ The self-hostable program that holds the library, receives saves and serves chan
 
 ## Commands
 
-- `pnpm check`: types, lint, format and tests, all at once, in about a second. Run it after every edit. It prints one line per check and details only on failure.
+- `mise trust && mise install`: once, for Cherri (compiles the Shortcut) and Litestream (backup). Versions are in `mise.toml`.
+- `pnpm check`: types, lint, format, queries and tests, all at once, in about a second. Run it after every edit. It prints one line per check and details only on failure.
 - `pnpm fix`: lint fixes and formatting.
-- `pnpm gate`: `check`, then the native build, the same HTTP tests against the compiled binary, and wider random tests. Run it before saying something works. On a shared machine use `coordinate run -- pnpm gate`.
+- `pnpm gate`: `check`, then the native build, the same HTTP tests against the compiled binary, a backup and restore, and wider random tests. Run it before saying something works. On a shared machine use `coordinate run -- pnpm gate`.
 - `pnpm mutants`: plants known bugs and expects `check` to catch each one. Run it after changing tests or lint rules.
+- `pnpm queries`: rewrites `src/library/queries.ts` after a change to a `.sql` file or a migration.
+- `pnpm shortcut`: compiles and signs the iPhone Shortcut on a Mac.
 - `pnpm hooks:install`: runs the gate before a push that changes this folder.
 
 CI runs `gate` and `mutants` on Linux and macOS.
@@ -17,10 +20,10 @@ CI runs `gate` and `mutants` on Linux and macOS.
 Imports point inwards, and lint enforces it.
 
 - `src/domain`: types, validation and the `Library` interface. Pure.
-- `src/library`: storage. SQLite today.
+- `src/library`: storage. SQLite today. `schema.ts` has the migrations, `queries/*.sql` the queries, `queries.ts` is generated from them.
 - `src/http`: routes, page and Node adapter. Knows `Library`, never SQLite.
 - `src/main.ts`: puts them together.
-- `shortcut`: generates the iPhone Shortcut. See its README.
+- `shortcut`: the iPhone Shortcut, written in Cherri. See its README.
 
 ## Rules
 
@@ -29,6 +32,9 @@ Imports point inwards, and lint enforces it.
 - Parse everything that comes from outside, database rows included, with a valibot schema. Use branded types for IDs, links and revisions, not bare strings and numbers.
 - Expected outcomes are discriminated unions. Throw only for bugs and broken environments.
 - Anything that needs closing implements `Symbol.dispose` or `Symbol.asyncDispose` and is held with `using`.
+- An ID is 16 digits: Unix milliseconds of `savedAt`, then the 3-digit `suffix` the device picked. Only `parseSave` makes one. The device sends `savedAt` and `suffix`, never an ID, and fixes both once so that a retry gets the same ID. An importer that makes many saves at once must number the suffixes instead of picking them at random.
+- Write queries in `.sql` files. Reylo checks them against the migrated schema at development time only: its own run-time code needs Node and does not compile with scriptc, so `scripts/queries.ts` writes plain `node:sqlite` calls.
+- `parseSave` still accepts the first Shortcut's format. Remove that once no phone uses it, and keep migration 2.
 - Released migrations are never edited. Append a new one.
 - When a bug gets past the checks, add a failing test first, then add the bug to `scripts/mutants.ts`.
 - Do not weaken a check to make it pass. Changing `native-gaps.json`, a lint rule or a planted bug needs a reason in the commit message.
@@ -46,3 +52,11 @@ A program can build and still throw at runtime, so only the tests against the bi
 ## Running copy on this Mac
 
 oxmgr runs `~/.local/share/stash/bin/stash-hub` as `stash-hub` on `127.0.0.1:4780`, and `tailscale serve` publishes it to the tailnet on port 8444. To update it: `pnpm gate`, `install -m 755 bin/stash-hub ~/.local/share/stash/bin/stash-hub`, `oxmgr restart stash-hub`. After `oxmgr stop`, bring it back with `restart` too: `start` registers a new process and fails.
+
+## Backup
+
+Litestream runs next to the hub and copies each change to `STASH_BACKUP` within about a second. It keeps 30 days, so a mistake can be undone too. `litestream.yml` works for a folder, S3 or SFTP.
+
+- Run: `STASH_DATA_DIR=... STASH_BACKUP=file:///... litestream replicate -config litestream.yml`
+- Restore: stop the hub and Litestream, then run `litestream restore -config litestream.yml -o /new/place/library.db $STASH_DATA_DIR/library.db` with the same variables. Add `-timestamp 2026-12-29T12:00:00Z` for an earlier moment. Check the result before moving it into place, and never copy it over a library that is in use.
+- The token is not in the backup.

@@ -1,0 +1,74 @@
+// The iPhone Shortcut. `node shortcut/build.ts` compiles, checks and signs it (signing needs macOS).
+// It holds no address and no token: Shortcuts asks for both when it is added.
+#define name Stash
+#define color blue
+#define version 27
+#define from sharesheet
+#define inputs url, webpage, text, richtext
+#include 'actions/text'
+#include 'actions/web'
+#include 'actions/calendar'
+#include 'actions/storage'
+
+#question hubAddress "Hub address, without a slash at the end" ""
+#question accessToken "Access token" ""
+
+// Cherri has no way to write this character next to a variable.
+const brace = '{'
+const pastedAddress = text(hubAddress)
+const pastedToken = text(accessToken)
+// A pasted line break in the token makes iOS drop the whole Authorization header, with no error.
+const hub = replaceText('\s+', "", "{pastedAddress}", true, true)
+const token = replaceText('\s+', "", "{pastedToken}", true, true)
+
+// The queue is text: a title line, then one line per waiting link. It is never stored empty.
+// It is global (true), so waiting links outlive this Shortcut being replaced.
+const existing = getStoredValue("stash-queue", true)
+if !existing {
+    const empty = text("Links waiting to be sent:\n")
+    storeValue("stash-queue", "{empty}", true)
+}
+// Every shared link is stored first, as the exact line to send.
+const links = getURLs("{ShortcutInput}")
+for link in links {
+    const url = text("{link}")
+    if url beginsWith "http" {
+        // The hub makes the ID from these two, so both are fixed here, once.
+        const savedAt = formatDate("{CurrentDate}", "Custom", "yyyy-MM-dd'T'HH:mm:ss.SSSZZZZZ")
+        const suffix = randomNumber(100, 999)
+        const before = getStoredValue("stash-queue", true)
+        const after = text("{before}{brace}\"savedAt\":\"{savedAt}\",\"suffix\":\"{suffix}\",\"url\":\"{url}\"}\n")
+        storeValue("stash-queue", "{after}", true)
+    } else {
+        showNotification("Not saved, this is not a web link: {url}", "Stash", false)
+    }
+}
+// Sends the whole queue in one request. If that fails the run stops here, links still stored.
+const stored = getStoredValue("stash-queue", true)
+const sent = text("{stored}")
+if sent contains "savedAt" {
+    const response = fileRequest("{hub}/v1/queue", "POST", sent, {"Authorization": "Bearer {token}"})
+    const reply = text("{response}")
+    if reply contains "\"saved\"" {
+        // What is left: links added by another run meanwhile, and links the hub handed back.
+        const refused = getValue(response, "refused")
+        const latest = getStoredValue("stash-queue", true)
+        const unsent = replaceText("{sent}", "", "{latest}", true, false)
+        const waiting = text("{unsent}{refused}")
+        if waiting contains "savedAt" {
+            const next = text("Links waiting to be sent:\n{waiting}")
+            storeValue("stash-queue", "{next}", true)
+        } else {
+            // New text, because stored text remembers which apps it came from even after links are removed.
+            const fresh = text("Links waiting to be sent:\n")
+            storeValue("stash-queue", "{fresh}", true)
+        }
+        if refused {
+            showNotification("The hub refused some links. They are still waiting here.", "Stash", false)
+        } else {
+            showNotification("Saved", "Stash", false)
+        }
+    } else {
+        showNotification("Not saved yet. The hub did not answer properly, so your links are still waiting here.", "Stash", false)
+    }
+}

@@ -80,3 +80,13 @@ export const startHub = async (directory: string, token: string | null = TOKEN):
     },
   };
 };
+
+const SAVED_AT = "2026-12-29T13:24:00.250+01:00";
+/** What a phone sends for its nth link, up to 999. */
+export const sentSave = (n: number, url = "https://example.com/a") => ({
+  url,
+  savedAt: SAVED_AT,
+  suffix: String(n).padStart(3, "0"),
+});
+/** The ID the hub gives to `sentSave(n)`. */
+export const idOf = (n: number): string => `${Date.parse(SAVED_AT)}${sentSave(n).suffix}`;

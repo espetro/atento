@@ -40,6 +40,7 @@ const fast: readonly Task[] = [
     command: bin("oxfmt"),
     args: ["--check", "src", "test", "scripts", "shortcut"],
   },
+  { name: "queries", command: node, args: ["scripts/queries.ts", "--check"] },
   { name: "tests", command: node, args: ["--test", "test/*.test.ts"], isTest: true },
 ];
 
@@ -53,6 +54,13 @@ const thorough: readonly Task[] = [
     name: "tests on the binary",
     command: node,
     args: ["--test", "test/contract.test.ts", "test/durability.test.ts"],
+    env: { STASH_HUB_BIN: `${process.cwd()}/bin/stash-hub` },
+    isTest: true,
+  },
+  {
+    name: "backup and restore",
+    command: node,
+    args: ["--test", "test/backup.gate.ts"],
     env: { STASH_HUB_BIN: `${process.cwd()}/bin/stash-hub` },
     isTest: true,
   },

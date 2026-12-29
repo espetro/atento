@@ -1,7 +1,10 @@
 import * as v from "valibot";
 
-/** Made by the device that saves, so a retried save is recognised instead of stored twice. */
-export const ItemId = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]{8,64}$/), v.brand("ItemId"));
+/**
+ * Unix time of the save in microseconds, as 16 digits: 13 for the millisecond and 3 random ones.
+ * Always the same length, so ordering by text, by number and by time saved all agree.
+ */
+export const ItemId = v.pipe(v.string(), v.regex(/^[1-9]\d{15}$/), v.brand("ItemId"));
 export type ItemId = v.InferOutput<typeof ItemId>;
 
 const isWebUrl = (text: string): boolean => {
@@ -25,8 +28,44 @@ export const Timestamp = v.pipe(
 );
 export type Timestamp = v.InferOutput<typeof Timestamp>;
 
-export const Save = v.object({ id: ItemId, url: WebUrl, savedAt: Timestamp });
-export type Save = v.InferOutput<typeof Save>;
+export type Save = {
+  readonly id: ItemId;
+  readonly url: WebUrl;
+  readonly savedAt: Timestamp;
+};
+
+/** What a device sends. It picks the suffix once and keeps it, so a retry gets the same ID. */
+const SentSave = v.object({
+  url: WebUrl,
+  savedAt: Timestamp,
+  suffix: v.pipe(v.string(), v.regex(/^\d{3}$/)),
+});
+
+/** Sent by Shortcuts installed before 2026-12-30: local time in the ID, whole seconds in savedAt. */
+const OldSave = v.object({
+  id: v.pipe(v.string(), v.regex(/^\d{17}-\d{9}$/)),
+  url: v.string(),
+  savedAt: Timestamp,
+});
+
+/** Migration 2 in src/library/schema.ts does the same to saves that were already stored. */
+const upgrade = (input: unknown): unknown => {
+  const old = v.safeParse(OldSave, input);
+  if (!old.success) return input;
+  const { id, url, savedAt } = old.output;
+  const day = `${id.slice(0, 4)}-${id.slice(4, 6)}-${id.slice(6, 8)}`;
+  const time = `${id.slice(8, 10)}:${id.slice(10, 12)}:${id.slice(12, 14)}.${id.slice(14, 17)}`;
+  return { url, savedAt: `${day}T${time}${savedAt.slice(19)}`, suffix: id.slice(-3) };
+};
+
+/** Null when the input is not a save. The ID is worked out here, so it cannot disagree with savedAt. */
+export const parseSave = (input: unknown): Save | null => {
+  const sent = v.safeParse(SentSave, upgrade(input));
+  if (!sent.success) return null;
+  const { url, savedAt, suffix } = sent.output;
+  const id = v.safeParse(ItemId, `${Date.parse(savedAt)}${suffix}`);
+  return id.success ? { id: id.output, url, savedAt } : null;
+};
 
 /** Position in the library's history. Every change gets the next one. */
 export const Revision = v.pipe(
