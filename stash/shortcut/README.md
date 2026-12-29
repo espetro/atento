@@ -1,6 +1,6 @@
 # iPhone Shortcut
 
-One Shortcut, "Stash". It needs iOS 27 or macOS 27. Run from the share sheet, it adds the link to a queue in Shortcuts' own storage, then sends everything waiting and removes each link the hub confirms. Run on its own, it only sends what is waiting.
+One Shortcut, "Stash", written in [Cherri](https://cherrilang.org) in `stash.cherri`. It needs iOS 27 or macOS 27. Run from the share sheet, it adds the link to a queue in Shortcuts' own storage, then sends everything waiting and removes each link the hub confirms. Run on its own, it only sends what is waiting.
 
 When the hub confirms, it shows "Saved". A share that isn't a web link (some apps give `about:blank`) is refused with a message and not queued. No notification means nothing was saved.
 
@@ -8,7 +8,7 @@ The queue is a global stored value named `stash-queue`, so any Shortcut on the d
 
 ## Install
 
-1. On the Mac, in `stash/`: `node shortcut/build.ts && open bin/Stash.shortcut`, then add it. Shortcuts asks for the hub address and the token. Copy the token with `tr -d '\n' < ~/.local/share/stash/token | pbcopy`.
+1. On the Mac, in `stash/`: `pnpm shortcut && open bin/Stash.shortcut`, then add it. Shortcuts asks for the hub address and the token. Copy the token with `tr -d '\n' < ~/.local/share/stash/token | pbcopy`.
 2. It reaches the iPhone through iCloud if Shortcuts sync is on. Otherwise AirDrop `bin/Stash.shortcut`.
 3. On the iPhone, share any link to Stash once and allow what it asks for. Choose "Always Allow".
 4. For resending: Shortcuts > Automation > new > Wi-Fi, any network, Run Immediately, then run Stash. Add a second one for a time of day.
@@ -19,6 +19,10 @@ The queue is a global stored value named `stash-queue`, so any Shortcut on the d
 2. Airplane mode on: share two links. An error is expected. Turn it off and run Stash. Both arrive, with one "Saved" notification.
 3. Mac asleep: the same, waking the Mac before running Stash.
 4. Sharing the same link twice gives two entries for now, because they are two saves. One share must never give two.
+
+## Changing it
+
+`pnpm check` compiles it and checks that the line it writes is one the hub understands. Nothing can run it without a device, so test a change with the steps above. Never compile with `--signing-server`: it uploads the Shortcut to someone else. Signing happens on the Mac.
 
 ## When nothing arrives
 
