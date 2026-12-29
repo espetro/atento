@@ -1,0 +1,37 @@
+{
+  "name": "stash",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Stash hub: the self-hostable library, sync and capture service",
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "node scripts/check.ts",
+    "fix": "oxlint -c .oxlintrc.json --fix src test scripts shortcut; oxfmt src test scripts shortcut",
+    "gate": "node scripts/check.ts --gate",
+    "hooks:install": "bash scripts/install-hooks.sh",
+    "mutants": "node scripts/mutants.ts",
+    "gate:accept": "node scripts/native-coverage.ts --accept",
+    "build": "scriptc build src/main.ts -o bin/stash-hub",
+    "start": "node src/main.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@chttp/router": "0.6.0",
+    "valibot": "1.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "fast-check": "5.0.1",
+    "oxfmt": "0.85.0",
+    "oxlint": "1.100.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "scriptc": "0.6.0",
+    "typescript": "7.1.2"
+  }
+}

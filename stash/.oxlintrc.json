@@ -1,0 +1,114 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "import"
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "warn"
+  },
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/ban-ts-comment": "error",
+    "import/no-cycle": "error",
+    "typescript/consistent-return": "off"
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/domain/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "node:*",
+                  "@chttp/*",
+                  "../library/*",
+                  "../http/*"
+                ],
+                "message": "The domain is pure: no I/O, no HTTP, no storage."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/library/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@chttp/*",
+                  "node:http",
+                  "../http/*"
+                ],
+                "message": "Storage must not know about HTTP."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/http/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "node:sqlite",
+                  "../library/*"
+                ],
+                "message": "HTTP talks to the Library interface in src/domain, never to a storage implementation."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "test/**"
+      ],
+      "rules": {
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/no-floating-promises": [
+          "error",
+          {
+            "allowForKnownSafeCalls": [
+              {
+                "from": "package",
+                "name": [
+                  "test",
+                  "before",
+                  "after"
+                ],
+                "package": "node:test"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
