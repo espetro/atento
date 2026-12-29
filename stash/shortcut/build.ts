@@ -56,7 +56,7 @@ const otherwise = (group: number): Value =>
 const endWhen = (group: number): Value =>
   action("conditional", { GroupingIdentifier: id(group), WFControlFlowMode: 2 });
 
-/** Shortcuts remembers "Always Allow" per action id, so an action without one can ask every time. */
+/** Shortcuts looks up "Always Allow" by action id and logs an error for an action without one. */
 let lastOwnId = 900;
 const ownId = (): string => id(++lastOwnId);
 
@@ -199,7 +199,7 @@ const actions: readonly Value[] = [
   writeQueue(result(23, "Text")),
   otherwise(106),
   // Stored text remembers which apps it came from and how many items, even once they are removed.
-  // Starting from new text keeps that count, and the permission it needs, from growing for ever.
+  // New text resets that count. Shortcuts still asks on every save, so this is not the whole cause.
   action("gettext", { UUID: id(24), WFTextActionText: TITLE }),
   writeQueue(result(24, "Text")),
   endWhen(106),

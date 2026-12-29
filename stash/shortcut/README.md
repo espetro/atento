@@ -30,6 +30,6 @@ In zsh, plain `log` is a different command.
 
 ## Permission to send
 
-Shortcuts asks before it sends to the hub. "Always Allow" covers the apps and the number of items you allowed, so expect a question for each new app you share from, and when more links are waiting than ever before.
+Shortcuts asks before it sends to the hub, and on the iPhone it keeps asking on every save, even after "Always Allow". This is a known, accepted annoyance.
 
-Stored text remembers which apps it came from and how many items, even after links are removed from it. Rewriting the same queue made that number grow with every save, so Shortcuts asked every time. The Shortcut therefore sends the whole queue in one request and starts a new, empty queue once everything is delivered. Keep both when changing it.
+One cause is known: stored text remembers which apps it came from and how many items, even after links are removed, so rewriting the same queue makes that number grow. The Shortcut sends the whole queue in one request and starts a new queue after delivery to avoid that. It did not stop the question, so something else is involved too.
