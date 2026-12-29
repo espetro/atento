@@ -34,6 +34,14 @@ export const MIGRATIONS: readonly string[] = [
    CREATE TRIGGER history_update AFTER UPDATE OF revision ON items BEGIN
      UPDATE history SET last_revision = NEW.revision;
    END`,
+
+  // Triage. first_shown_at is when the owner was first offered the item, for the 14 day rule.
+  `ALTER TABLE items ADD COLUMN state TEXT NOT NULL DEFAULT 'inbox'
+     CHECK (state IN ('inbox', 'kept', 'discarded'));
+   ALTER TABLE items ADD COLUMN title TEXT NOT NULL DEFAULT '';
+   ALTER TABLE items ADD COLUMN note TEXT NOT NULL DEFAULT '';
+   ALTER TABLE items ADD COLUMN tags TEXT NOT NULL DEFAULT '';
+   ALTER TABLE items ADD COLUMN first_shown_at INTEGER`,
 ];
 
 const Version = v.object({ user_version: v.number() });

@@ -35,6 +35,37 @@ export const isLookup = (link: string): boolean => {
   return /\/(search|results|s)\/?$/.test(url.pathname);
 };
 
+/**
+ * The address of the site's own embeddable view of a post or video, or null when it has none.
+ * Only these hosts are ever framed by the page.
+ */
+export const embedOf = (link: string): string | null => {
+  if (!URL.canParse(link)) return null;
+  const url = new URL(link);
+  const host = url.hostname.replace(/^(www|m)\./, "");
+  const path = url.pathname;
+  if (host === "instagram.com") {
+    const post = /^\/(?:[^/]+\/)?(p|reel|tv)\/([\w-]+)/.exec(path);
+    return post === null ? null : `https://www.instagram.com/${post[1]}/${post[2]}/embed/`;
+  }
+  if (host === "youtube.com" || host === "youtu.be") {
+    const short = /^\/(?:shorts\/)?([\w-]{11})$/.exec(path)?.[1];
+    const id = path === "/watch" ? url.searchParams.get("v") : short;
+    return id && /^[\w-]{11}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : null;
+  }
+  if (host === "x.com" || host === "twitter.com") {
+    const id = /^\/[^/]+\/status\/(\d+)/.exec(path)?.[1];
+    return id ? `https://platform.twitter.com/embed/Tweet.html?id=${id}` : null;
+  }
+  if (host === "linkedin.com") {
+    const post = /(activity|ugcPost|share)[-:](\d{19})/.exec(path);
+    return post === null
+      ? null
+      : `https://www.linkedin.com/embed/feed/update/urn:li:${post[1]}:${post[2]}`;
+  }
+  return null;
+};
+
 /** An ISO 8601 date and time with an offset, which is what iOS Shortcuts writes. */
 const isTimestamp = (text: string): boolean =>
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:?\d{2})$/.test(text) &&
@@ -94,6 +125,26 @@ export const Revision = v.pipe(
 );
 export type Revision = v.InferOutput<typeof Revision>;
 
+const text = (limit: number) =>
+  v.pipe(
+    v.string(),
+    v.check((s: string) => s.length <= limit, "too long"),
+  );
+
+/** "inbox" is untriaged. "discarded" is kept until a trash rule removes it. */
+export const State = v.picklist(["inbox", "kept", "discarded"]);
+export type State = v.InferOutput<typeof State>;
+
+/** What the owner can change. A field left out stays as it is. */
+export const Edit = v.object({
+  id: ItemId,
+  state: v.optional(State),
+  title: v.optional(text(500)),
+  note: v.optional(text(20_000)),
+  tags: v.optional(text(500)),
+});
+export type Edit = v.InferOutput<typeof Edit>;
+
 export type Item = {
   readonly id: ItemId;
   readonly url: WebUrl;
@@ -101,4 +152,9 @@ export type Item = {
   /** Hub clock, in milliseconds. Compared with savedAt it shows how long a save was queued. */
   readonly receivedAt: number;
   readonly revision: Revision;
+  readonly state: State;
+  readonly title: string;
+  readonly note: string;
+  /** Comma separated, as typed. */
+  readonly tags: string;
 };

@@ -2,11 +2,13 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createRouter } from "@chttp/router";
 import type { App, CtxCore } from "@chttp/router";
 import * as v from "valibot";
-import { isLookup, parseSave, Revision } from "../domain/item.ts";
+import { Edit, embedOf, isLookup, ItemId, parseSave, Revision } from "../domain/item.ts";
+import type { Item } from "../domain/item.ts";
 import type { Library } from "../domain/library.ts";
 import { PAGE, PAGE_POLICY } from "./page.ts";
 
 const PAGE_SIZE = 200;
+const Shown = v.object({ ids: v.array(ItemId) });
 
 const digest = (text: string): Buffer => createHash("sha256").update(text).digest();
 
@@ -17,6 +19,10 @@ const parseJson = (text: string): unknown => {
     return null;
   }
 };
+
+/** Adds what is worked out from the address and so is never stored. */
+const describe = (item: Item): object =>
+  Object.assign({ lookup: isLookup(item.url), embed: embedOf(item.url) }, item);
 
 const refuse = (c: CtxCore, status: number, error: string): CtxCore =>
   c.status(status).json({ error });
@@ -88,10 +94,23 @@ export const createApp = (options: AppOptions): App => {
     const revision: Revision = parsed.output;
     c.header("cache-control", "no-store");
     const page = library.changesSince(revision, PAGE_SIZE);
-    const items = page.items.map((item) =>
-      isLookup(item.url) ? Object.assign({ lookup: true }, item) : item,
-    );
-    return c.json({ items, next: page.next, more: page.more });
+    return c.json({ items: page.items.map(describe), next: page.next, more: page.more });
+  });
+
+  app.post("/v1/edit", (c: CtxCore) => {
+    if (!authorised(c)) return refuse(c, 401, "unauthorised");
+    const edit = v.safeParse(Edit, parseJson(c.req.body()));
+    if (!edit.success) return refuse(c, 400, "expected an id and what to change");
+    const item = library.edit(edit.output);
+    return item === null ? refuse(c, 404, "no such item") : c.json(describe(item));
+  });
+
+  app.post("/v1/shown", (c: CtxCore) => {
+    if (!authorised(c)) return refuse(c, 401, "unauthorised");
+    const shown = v.safeParse(Shown, parseJson(c.req.body()));
+    if (!shown.success) return refuse(c, 400, "expected ids");
+    library.shown(shown.output.ids, now());
+    return c.json({ ok: true });
   });
 
   app.notFound((c: CtxCore) => refuse(c, 404, "not found"));

@@ -1,4 +1,4 @@
-import type { Item, Revision, Save } from "./item.ts";
+import type { Edit, Item, ItemId, Revision, Save } from "./item.ts";
 
 export type SaveOutcome =
   | { readonly kind: "stored"; readonly revision: Revision }
@@ -17,4 +17,8 @@ export interface Library {
   /** Returns only once the save would survive a crash. */
   save(save: Save, receivedAt: number): SaveOutcome;
   changesSince(revision: Revision, limit: number): ChangePage;
+  /** Null when there is no such item. A change that alters nothing does not take a revision. */
+  edit(edit: Edit): Item | null;
+  /** Records when the owner was first offered these. Not part of the history. */
+  shown(ids: readonly ItemId[], at: number): void;
 }
