@@ -199,8 +199,8 @@ const MUTANTS: readonly Mutant[] = [
   {
     bug: "the page changes without being rebuilt",
     file: "src/web/triage.ts",
-    from: "const BATCH = 12;",
-    to: "const BATCH = 13;",
+    from: "const BATCH = 60;",
+    to: "const BATCH = 61;",
   },
   {
     bug: "the domain does I/O",

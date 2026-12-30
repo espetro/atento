@@ -43,7 +43,7 @@ Imports point inwards, and lint enforces it.
 
 ## Triage
 
-The hub's `/` is the triage page. Sign in once with the token. Left discards, right keeps, down and up move, U undoes, O opens the post, E edits. On a phone, swipe the card.
+The hub's `/` is the triage page. Sign in once with the token. Left discards, right keeps, down and up move, U undoes, O opens the post, E edits, 1 to 9 tag, / searches. On a phone, use the round buttons or swipe the card. The screen is described in `docs/ui/triage.md`, with its references and rubric beside it.
 
 - `POST /v1/edit` changes `state` (`inbox`, `kept`, `discarded`), `title`, `note` and `tags`. A change gets a new revision, so other devices see it in `/v1/changes`.
 - `POST /v1/shown` records when an item was first offered for triage. The 14 days before archiving are meant to count from then, so that an imported backlog does not expire unseen. Archiving and emptying the trash are not built yet.
