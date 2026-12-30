@@ -1,4 +1,4 @@
-import type { Edit, Item, ItemId, Revision, Save } from "./item.ts";
+import type { Edit, Item, ItemId, Revision, Save, Preview } from "./item.ts";
 
 export type SaveOutcome =
   | { readonly kind: "stored"; readonly revision: Revision }
@@ -34,7 +34,15 @@ export type Note = {
   readonly detail: string;
 };
 
+/** Screenshots of items. They can be made again, so they are not part of the library. */
+export interface Shots {
+  write(id: ItemId, shots: readonly string[]): void;
+  read(id: ItemId): readonly string[];
+}
+
 export interface Library {
+  /** Records what unpacking found. False when there is no such item. */
+  unpacked(preview: Preview, at: number): boolean;
   note(notes: readonly Note[]): void;
   events(since: number, limit: number): readonly LogEvent[];
   /** Returns only once the save would survive a crash. */

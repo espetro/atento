@@ -125,7 +125,7 @@ const about = (link: string): string => {
   }
   return path === "/" ? url.hostname : path.slice(1);
 };
-const nameOf = (item: Entry): string => item.title || about(item.url);
+const nameOf = (item: Entry): string => item.title || item.pageTitle || about(item.url);
 
 const inView = (): Entry[] => Array.from(items.values()).filter((item) => item.state === view);
 const tagsOf = (tags: string): string[] =>
@@ -146,7 +146,15 @@ const chips = (): string[] => {
 };
 const matches = (item: Entry, words: readonly string[]): boolean => {
   if (words.length === 0) return true;
-  const text = [item.title, about(item.url), item.url, item.tags, item.note]
+  const text = [
+    item.title,
+    item.pageTitle,
+    item.pageDescription,
+    about(item.url),
+    item.url,
+    item.tags,
+    item.note,
+  ]
     .join(" ")
     .toLowerCase();
   return words.every((word) => text.includes(word));
@@ -229,29 +237,80 @@ const offer = (batch: readonly Entry[]): void => {
   });
 };
 
-const showPreview = (item: Entry | undefined): void => {
-  // Rebuilding a frame reloads it, so leave it alone while the item is the same.
-  if (preview.dataset["id"] === (item?.id ?? "")) return;
-  preview.dataset["id"] = item?.id ?? "";
-  preview.replaceChildren();
-  if (item === undefined) return;
-  if (item.embed === null) {
-    preview.append(
-      element("p", hostOf(item.url), "host"),
-      element("p", about(item.url), "about"),
-      element("p", "This site has no view that can be shown here. Use Open to see it.", "hint"),
-    );
-    return;
-  }
-  const frame = element("iframe");
-  frame.title = `Preview from ${hostOf(item.url)}`;
-  frame.sandbox.add("allow-scripts", "allow-same-origin", "allow-popups");
+const frame = (item: Entry, address: string, permissions: string[]): HTMLIFrameElement => {
+  const made = element("iframe");
+  made.title = `Preview from ${hostOf(item.url)}`;
+  made.sandbox.add(...permissions);
   // YouTube refuses to play without knowing the site that frames it. The others get nothing.
-  frame.referrerPolicy = item.embed.startsWith("https://www.youtube-nocookie.com/")
+  made.referrerPolicy = address.startsWith("https://www.youtube-nocookie.com/")
     ? "strict-origin-when-cross-origin"
     : "no-referrer";
-  frame.src = item.embed;
-  preview.append(frame);
+  made.src = address;
+  return made;
+};
+
+/** The screenshots, or the address in large letters when there are none. */
+const still = (item: Entry, body: HTMLElement): void => {
+  body.replaceChildren(
+    element("p", hostOf(item.url), "host"),
+    element("p", about(item.url), "about"),
+    element("p", "No screenshots of this one.", "hint"),
+  );
+  if (item.shots === 0) return;
+  void (async () => {
+    try {
+      const reply: { shots: string[] } = JSON.parse(await call(`/v1/shots?id=${item.id}`));
+      // The person may have moved on, or opened the live page, while these were on the way.
+      if (!body.isConnected || body.querySelector("iframe") !== null) return;
+      body.replaceChildren(
+        ...reply.shots.map((shot, n) => {
+          const image = element("img");
+          image.alt = `Screenshot ${n + 1} of ${hostOf(item.url)}`;
+          image.src = `data:image/jpeg;base64,${shot}`;
+          return image;
+        }),
+      );
+    } catch (error) {
+      record("error", `screenshots not loaded: ${String(error)}`, item.id);
+    }
+  })();
+};
+
+const showPreview = (item: Entry | undefined): void => {
+  // Rebuilding a frame reloads it, so leave it alone while there is nothing new to show.
+  const key = item === undefined ? "" : `${item.id} ${item.unpackedAt}`;
+  if (preview.dataset["key"] === key) return;
+  preview.dataset["key"] = key;
+  preview.replaceChildren();
+  if (item === undefined) return;
+  const tools = element("div", "", "preview-bar");
+  const body = element("div", "", "preview-body");
+  body.tabIndex = 0;
+  body.setAttribute("role", "region");
+  body.setAttribute("aria-label", "Preview");
+  const outside = button("Open in browser ↗", false, openPost);
+  outside.removeAttribute("aria-pressed");
+  preview.append(tools, body);
+  if (item.embed !== null) {
+    tools.append(outside);
+    body.append(frame(item, item.embed, ["allow-scripts", "allow-same-origin", "allow-popups"]));
+    return;
+  }
+  // A saved link is never framed if it is this hub's own, which could read the token.
+  if (item.frames && new URL(item.url).origin !== location.origin) {
+    let live = false;
+    const toggle = button("Open preview", false, () => {
+      live = !live;
+      toggle.textContent = live ? "Close preview" : "Open preview";
+      toggle.setAttribute("aria-pressed", String(live));
+      if (!live) return still(item, body);
+      record("action", "open preview", item.id);
+      body.replaceChildren(frame(item, item.url, ["allow-scripts", "allow-same-origin"]));
+    });
+    tools.append(toggle);
+  }
+  tools.append(outside);
+  still(item, body);
 };
 
 const round = (
@@ -320,6 +379,7 @@ const showCard = (item: Entry | undefined, total: number): void => {
     element("p", `${cursor + 1} of ${total}`, "count"),
     element("p", item.lookup ? `${hostOf(item.url)} · lookup` : hostOf(item.url), "host"),
     element("h2", nameOf(item)),
+    element("p", item.pageDescription, "description"),
     link,
     element("p", `Saved ${new Date(item.savedAt).toLocaleString()}`, "count"),
     tags,

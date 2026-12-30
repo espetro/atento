@@ -20,6 +20,7 @@
     "build": "scriptc build src/main.ts -o bin/stash-hub",
     "page": "node scripts/page.ts",
     "history": "node scripts/history.ts",
+    "unpack": "node scripts/unpack.ts",
     "queries": "node scripts/queries.ts",
     "shortcut": "node shortcut/build.ts",
     "start": "node src/main.ts",

@@ -4,13 +4,20 @@ The hub's `/`. One person goes through saved links quickly and decides keep or d
 
 ## Layout
 
-- Wider than 62rem: three columns. Left, the queue rail: search, site chips, progress and a vertical list. Centre, the current item and its preview, with the action bar under them. Right, the floating form.
+- Wider than 80rem: three columns. Left, the queue rail: search, site chips, progress and a vertical list. Centre, the current item and its preview, with the action bar under them. Right, the floating form.
+- From 62rem to 80rem: two columns, the queue rail and the current item with its preview and action bar. The form sits under them in the second column, reached by scrolling or E.
 - 62rem and narrower: one column in this order: current item, preview, action bar (fixed to the bottom of the window), form, queue rail.
 
 ## Current item
 
 - Site, title (or the readable part of the address), address, date saved.
 - One-tap tag chips: the most used tags, filled up with `read`, `try` and `inspiration`. A pressed chip means the item has the tag. Keys 1 to 9 do the same.
+
+## Preview
+
+- A post on Instagram, YouTube, X or LinkedIn shows the site's embed.
+- Anything else shows up to three screenshots, or the address in large letters when there are none.
+- Above it: Open in browser, and Open preview for sites that allow framing, which loads the live page on demand.
 
 ## Action bar
 

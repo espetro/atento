@@ -4,11 +4,7 @@ import { SCRIPT, STYLE } from "./assets.ts";
 const hash = (text: string): string =>
   `'sha256-${createHash("sha256").update(text).digest("base64")}'`;
 
-/** The only other sites the page may show, each in a frame. Keep in step with `embedOf`. */
-const FRAMED =
-  "https://www.instagram.com https://www.youtube-nocookie.com https://platform.twitter.com https://www.linkedin.com";
-
-export const PAGE_POLICY = `default-src 'none'; connect-src 'self'; script-src ${hash(SCRIPT)}; style-src ${hash(STYLE)}; img-src data:; frame-src ${FRAMED}; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`;
+export const PAGE_POLICY = `default-src 'none'; connect-src 'self'; script-src ${hash(SCRIPT)}; style-src ${hash(STYLE)}; img-src data:; frame-src https:; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`;
 
 const MARKUP = `<header><h1>Stash</h1><nav id="views" aria-label="Views"></nav><p id="status" role="status"></p></header>
 <form id="login" aria-label="Sign in" hidden><label for="token">Access token</label><input id="token" name="token" type="password" autocomplete="off" required><button>Open</button></form>

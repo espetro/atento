@@ -157,7 +157,52 @@ export type Item = {
   readonly note: string;
   /** Comma separated, as typed. */
   readonly tags: string;
+  /** What the page says about itself, filled in by unpacking. The owner's title comes first. */
+  readonly pageTitle: string;
+  readonly pageDescription: string;
+  /** Whether the site lets another page show it in a frame. */
+  readonly frames: boolean;
+  /** How many screenshots there are. */
+  readonly shots: number;
+  /** Hub clock, in milliseconds. 0 until unpacked. */
+  readonly unpackedAt: number;
 };
+
+/**
+ * A link that may act when opened, or that carries a secret: unsubscribing, confirming, resetting,
+ * signing in. Nothing opens these on its own.
+ */
+export const isPrivateLink = (link: string): boolean => {
+  if (!URL.canParse(link)) return true;
+  const url = new URL(link);
+  if (url.username !== "" || url.password !== "") return true;
+  const acts =
+    /(unsubscribe|optout|opt-out|verify|confirm|activate|reset|invite|logout|sign-?(in|out|up)|login|magic|oauth|auth)/i;
+  if (acts.test(url.pathname)) return true;
+  return ["token", "key", "code", "sig", "signature", "auth", "email", "password", "secret"].some(
+    (name) => url.searchParams.has(name),
+  );
+};
+
+/** What unpacking found behind a link. Each screenshot is a JPEG in base64. */
+export const Preview = v.object({
+  id: ItemId,
+  title: text(500),
+  description: text(2000),
+  frames: v.boolean(),
+  shots: v.pipe(
+    v.array(
+      v.pipe(
+        v.string(),
+        v.check((s: string) => s.length <= 300_000 && /^[A-Za-z0-9+/]+={0,2}$/.test(s), "bad shot"),
+      ),
+    ),
+    v.maxLength(3),
+  ),
+  /** Why nothing could be read. */
+  error: v.optional(text(300)),
+});
+export type Preview = v.InferOutput<typeof Preview>;
 
 /** Something the page saw: an action, or an error. Kept so that a fault can be traced afterwards. */
 export const PageEvent = v.object({
