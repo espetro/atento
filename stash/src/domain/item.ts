@@ -142,6 +142,13 @@ export const Edit = v.object({
   title: v.optional(text(500)),
   note: v.optional(text(20_000)),
   tags: v.optional(text(500)),
+  /** Hub clock, in milliseconds: left out of review until then. 0 brings it back. */
+  laterUntil: v.optional(
+    v.pipe(
+      v.number(),
+      v.check((n: number) => Number.isSafeInteger(n) && n >= 0, "not a time"),
+    ),
+  ),
 });
 export type Edit = v.InferOutput<typeof Edit>;
 
@@ -166,6 +173,11 @@ export type Item = {
   readonly shots: number;
   /** Hub clock, in milliseconds. 0 until unpacked. */
   readonly unpackedAt: number;
+  /** Hub clock. When the owner last decided on it, 0 while undecided. Counts towards the day. */
+  readonly decidedAt: number;
+  readonly laterUntil: number;
+  /** The site said the page no longer exists. */
+  readonly gone: boolean;
 };
 
 /**
@@ -183,6 +195,10 @@ export const isPrivateLink = (link: string): boolean => {
     (name) => url.searchParams.has(name),
   );
 };
+
+/** Only an answer that the page does not exist. A refusal or a timeout may pass. */
+export const isGone = (error: string | undefined): boolean =>
+  /The site answered (404|410)\./.test(error ?? "");
 
 /** What unpacking found behind a link. Each screenshot is a JPEG in base64. */
 export const Preview = v.object({

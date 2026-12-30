@@ -38,8 +38,8 @@ const MUTANTS: readonly Mutant[] = [
   {
     bug: "what unpacking found is not sent to other devices",
     file: "src/library/queries/set-preview.sql",
-    from: "unpacked_at = :at, revision = (select last_revision + 1 from history)",
-    to: "unpacked_at = :at",
+    from: "gone = :gone, revision = (select last_revision + 1 from history)",
+    to: "gone = :gone",
     regenerate: true,
   },
   {
@@ -245,6 +245,30 @@ const MUTANTS: readonly Mutant[] = [
     file: "src/web/triage.ts",
     from: "const BATCH = 60;",
     to: "const BATCH = 61;",
+  },
+  {
+    bug: "search pages and dead links are dealt",
+    file: "src/domain/review.ts",
+    from: "open.filter((item) => !isSetAside(item))",
+    to: "open.filter(() => true)",
+  },
+  {
+    bug: "a day asks for more than the quota",
+    file: "src/domain/review.ts",
+    from: "Math.max(0, ask.quota - done)",
+    to: "DECK_SIZE",
+  },
+  {
+    bug: "not now comes back at once",
+    file: "src/domain/review.ts",
+    from: "laterUntil: now + LATER_MS",
+    to: "laterUntil: 0",
+  },
+  {
+    bug: "an undone decision still counts towards the day",
+    file: "src/library/sqlite.ts",
+    from: "undecided ? 0 : at",
+    to: "at",
   },
   {
     bug: "the domain does I/O",
