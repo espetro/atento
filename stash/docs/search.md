@@ -17,7 +17,7 @@ FTS5 was tried on 2026-12-30 with scriptc 0.6.0 on macOS: both the `unicode61` a
 
 ## Next
 
-1. Full text is in. It holds what `pnpm unpack` can read without signing in: up to 20,000 characters of visible text a page, and nothing for Instagram, YouTube, X and LinkedIn posts beyond their title and description. The enricher could fill that gap.
+1. Full text is in. It holds what `pnpm unpack` can read without signing in: up to 20,000 characters of visible text a page, and nothing for Instagram, YouTube and LinkedIn posts beyond their title and description. X posts are searchable by their words. The enricher could fill that gap.
 2. OCR into the same index, so there is still one search box and one ranking.
 3. Meaning, only if real searches keep missing. It needs a model at search time, so the hub alone could no longer answer, and the provider and model must be configurable. A few thousand vectors can be compared one by one, without a vector extension (none was tried under scriptc).
 

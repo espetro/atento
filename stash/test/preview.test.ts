@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { connect } from "node:net";
 import { test } from "node:test";
 import { isPublic, publicProxy } from "../scripts/public-proxy.ts";
+import { isXPost, readXPost } from "../scripts/x-post.ts";
 import { isPrivateLink } from "../src/domain/item.ts";
 import { idOf, sentSave, startHub, TempDir, TOKEN } from "./hub.ts";
 
@@ -105,4 +106,17 @@ test("the proxy does not lead back to this machine", async () => {
     proxy.close();
     proxy.closeAllConnections();
   }
+});
+
+test("an X post is read from the HTML that would embed it", () => {
+  assert.equal(isXPost("https://x.com/a/status/20?s=1"), true);
+  assert.equal(isXPost("https://mobile.twitter.com/a/status/20"), true);
+  assert.equal(isXPost("https://x.com/a"), false);
+  assert.equal(isXPost("https://notx.com/a/status/20"), false);
+  const html =
+    '<blockquote><p lang="en">Ship &amp; tell<br>&quot;now&quot; <a href="x">t.co/1</a></p>&mdash; A</blockquote>';
+  assert.deepEqual(readXPost({ author_name: "Ana", html }), {
+    title: "Ana on X",
+    words: 'Ship & tell "now" t.co/1',
+  });
 });
