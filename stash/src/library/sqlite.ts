@@ -1,9 +1,9 @@
 import { DatabaseSync } from "node:sqlite";
 import * as v from "valibot";
-import { ItemId, Revision, Timestamp, WebUrl } from "../domain/item.ts";
-import type { Item, Save } from "../domain/item.ts";
+import { ItemId, Revision, State, Timestamp, WebUrl } from "../domain/item.ts";
+import type { Edit, Item, Save } from "../domain/item.ts";
 import type { ChangePage, Library, SaveOutcome } from "../domain/library.ts";
-import { changesSince, findItem, insertItem } from "./queries.ts";
+import { changesSince, findItem, getItem, insertItem, markShown, updateItem } from "./queries.ts";
 import { migrate } from "./schema.ts";
 
 const StoredItem = v.object({
@@ -12,6 +12,10 @@ const StoredItem = v.object({
   saved_at: Timestamp,
   received_at: v.number(),
   revision: Revision,
+  state: State,
+  title: v.string(),
+  note: v.string(),
+  tags: v.string(),
 });
 const toItem = (row: unknown): Item => {
   const stored = v.parse(StoredItem, row);
@@ -21,6 +25,10 @@ const toItem = (row: unknown): Item => {
     savedAt: stored.saved_at,
     receivedAt: stored.received_at,
     revision: stored.revision,
+    state: stored.state,
+    title: stored.title,
+    note: stored.note,
+    tags: stored.tags,
   };
 };
 
@@ -58,6 +66,31 @@ export class SqliteLibrary implements Library {
     let next = revision;
     for (const item of items) next = item.revision;
     return { items, next, more: rows.length > limit };
+  }
+
+  edit(edit: Edit): Item | null {
+    const row = getItem(this.#db, { id: edit.id });
+    if (row === null) return null;
+    const before = toItem(row);
+    const next = {
+      id: edit.id,
+      state: edit.state ?? before.state,
+      title: edit.title ?? before.title,
+      note: edit.note ?? before.note,
+      tags: edit.tags ?? before.tags,
+    };
+    const same =
+      next.state === before.state &&
+      next.title === before.title &&
+      next.note === before.note &&
+      next.tags === before.tags;
+    if (same) return before;
+    updateItem(this.#db, next);
+    return toItem(getItem(this.#db, { id: edit.id }));
+  }
+
+  shown(ids: readonly ItemId[], at: number): void {
+    for (const id of ids) markShown(this.#db, { id, at });
   }
 
   [Symbol.dispose](): void {

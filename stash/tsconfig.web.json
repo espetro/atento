@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": [],
+    "tsBuildInfoFile": ".cache/tsbuildinfo.web"
+  },
+  "include": ["src/web"],
+  "exclude": []
+}

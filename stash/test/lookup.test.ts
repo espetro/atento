@@ -36,6 +36,6 @@ test("the hub flags lookups and nothing else", async () => {
   const page: { items: { lookup?: boolean }[] } = JSON.parse(await (await hub.changes()).text());
   assert.deepEqual(
     page.items.map((item) => item.lookup),
-    [true, undefined],
+    [true, false],
   );
 });

@@ -1,6 +1,6 @@
 # Stash hub
 
-The self-hostable program that holds the library, receives saves and serves changes. Plan: `../.agents/plans/2026-12-29-stash-phone-to-laptop.md`. This folder is a separate project with its own lockfile and toolchain. It shares no code with Atento.
+The self-hostable program that holds the library, receives saves, serves changes and has the triage page. Plan: `../.agents/plans/2026-12-29-stash-phone-to-laptop.md`. This folder is a separate project with its own lockfile and toolchain. It shares no code with Atento.
 
 ## Commands
 
@@ -10,6 +10,7 @@ The self-hostable program that holds the library, receives saves and serves chan
 - `pnpm gate`: `check`, then the native build, the same HTTP tests against the compiled binary, a backup and restore, and wider random tests. Run it before saying something works. On a shared machine use `coordinate run -- pnpm gate`.
 - `pnpm mutants`: plants known bugs and expects `check` to catch each one. Run it after changing tests or lint rules.
 - `pnpm queries`: rewrites `src/library/queries.ts` after a change to a `.sql` file or a migration.
+- `pnpm page`: rewrites `src/http/assets.ts` after a change in `src/web`.
 - `pnpm shortcut`: compiles and signs the iPhone Shortcut on a Mac.
 - `pnpm hooks:install`: runs the gate before a push that changes this folder.
 
@@ -21,6 +22,7 @@ Imports point inwards, and lint enforces it.
 
 - `src/domain`: types, validation and the `Library` interface. Pure.
 - `src/library`: storage. SQLite today. `schema.ts` has the migrations, `queries/*.sql` the queries, `queries.ts` is generated from them.
+- `src/web`: the triage page's browser code and styles. It imports only types; `tsconfig.web.json` checks it.
 - `src/http`: routes, page and Node adapter. Knows `Library`, never SQLite.
 - `src/main.ts`: puts them together.
 - `shortcut`: the iPhone Shortcut, written in Cherri. See its README.
@@ -38,6 +40,15 @@ Imports point inwards, and lint enforces it.
 - Released migrations are never edited. Append a new one.
 - When a bug gets past the checks, add a failing test first, then add the bug to `scripts/mutants.ts`.
 - Do not weaken a check to make it pass. Changing `native-gaps.json`, a lint rule or a planted bug needs a reason in the commit message.
+
+## Triage
+
+The hub's `/` is the triage page. Sign in once with the token. Left discards, right keeps, down and up move, U undoes, O opens the post, E edits. On a phone, swipe the card.
+
+- `POST /v1/edit` changes `state` (`inbox`, `kept`, `discarded`), `title`, `note` and `tags`. A change gets a new revision, so other devices see it in `/v1/changes`.
+- `POST /v1/shown` records when an item was first offered for triage. The 14 days before archiving are meant to count from then, so that an imported backlog does not expire unseen. Archiving and emptying the trash are not built yet.
+- Previews are the sites' own embeds (Instagram, YouTube, X, LinkedIn), loaded by the browser from those sites. `embedOf` in `src/domain/item.ts` builds the address; the page never frames a saved link itself.
+- A new host that gets an embed needs a line in `embedOf` and in the CSP's `frame-src` in `src/http/page.ts`.
 
 ## Native build (scriptc 0.6.0)
 

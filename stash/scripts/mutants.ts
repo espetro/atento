@@ -147,6 +147,26 @@ const MUTANTS: readonly Mutant[] = [
     to: '=== "never") {',
   },
   {
+    bug: "a triage decision is not sent to other devices",
+    file: "src/library/queries/update-item.sql",
+    from: "revision = (select",
+    to: "revision = revision + 0 * (select",
+    regenerate: true,
+  },
+  {
+    bug: "the 14 days restart each time an item is shown",
+    file: "src/library/queries/mark-shown.sql",
+    from: "first_shown_at is null",
+    to: "1",
+    regenerate: true,
+  },
+  {
+    bug: "the page changes without being rebuilt",
+    file: "src/web/triage.ts",
+    from: "const BATCH = 12;",
+    to: "const BATCH = 13;",
+  },
+  {
     bug: "the domain does I/O",
     file: "src/domain/item.ts",
     from: 'import * as v from "valibot";',
@@ -176,6 +196,7 @@ const attempt = async (mutant: Mutant): Promise<boolean> => {
       "hooks",
       "package.json",
       "tsconfig.json",
+      "tsconfig.web.json",
       ".oxlintrc.json",
       "native-gaps.json",
     ]) {
@@ -205,12 +226,20 @@ const attempt = async (mutant: Mutant): Promise<boolean> => {
       child.once("close", done);
     });
     const by = [...output.matchAll(/^FAIL (.+?) \(/gm)].map((found) => found[1]).join(", ");
-    console.log(code === 0 ? `MISSED ${mutant.bug}` : `caught ${mutant.bug} (${by})`);
+    if (mutant.from !== mutant.to) {
+      console.log(code === 0 ? `MISSED ${mutant.bug}` : `caught ${mutant.bug} (${by})`);
+    }
     return code !== 0;
   } finally {
     rmSync(copy, { recursive: true, force: true });
   }
 };
+
+// A copy without any bug must pass, or every "caught" below means nothing.
+if (await attempt({ bug: "no bug at all", file: "package.json", from: "{", to: "{" })) {
+  console.log("BROKEN the copy fails without a bug: add the missing file to the list above");
+  process.exit(1);
+}
 
 const queue = MUTANTS.values();
 let missed = 0;

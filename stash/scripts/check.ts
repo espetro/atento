@@ -21,6 +21,8 @@ const node = process.execPath;
 
 const fast: readonly Task[] = [
   { name: "types", command: bin("tsc"), args: ["-p", "tsconfig.json"] },
+  { name: "page types", command: bin("tsc"), args: ["-p", "tsconfig.web.json"] },
+  { name: "page", command: node, args: ["scripts/page.ts", "--check"] },
   {
     name: "lint",
     command: bin("oxlint"),
