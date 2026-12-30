@@ -18,6 +18,42 @@ type Mutant = {
 
 const MUTANTS: readonly Mutant[] = [
   {
+    bug: "a change is missing from the log",
+    file: "src/library/schema.ts",
+    from: "CREATE TRIGGER events_update AFTER UPDATE ON items BEGIN",
+    to: "CREATE TRIGGER events_update AFTER UPDATE OF url ON items BEGIN",
+  },
+  {
+    bug: "the log forgets the state before",
+    file: "src/library/sqlite.ts",
+    from: "  ...rest,\n",
+    to: "  ...rest,\n  before: null,\n",
+  },
+  {
+    bug: "replay ignores where to stop",
+    file: "src/library/replay.ts",
+    from: ".all(until)",
+    to: ".all(until + Number.MAX_SAFE_INTEGER - until)",
+  },
+  {
+    bug: "refusals are not logged",
+    file: "src/http/app.ts",
+    from: 'kind: "refused"',
+    to: 'kind: "ignored"',
+  },
+  {
+    bug: "crashes are not logged",
+    file: "src/http/app.ts",
+    from: 'kind: "error", itemId: null',
+    to: 'kind: "ignored", itemId: null',
+  },
+  {
+    bug: "anyone can read the log",
+    file: "src/http/app.ts",
+    from: 'app.get("/v1/events", (c: CtxCore) => {\n    if (!authorised(c))',
+    to: 'app.get("/v1/events", (c: CtxCore) => {\n    if (!authorised(c) && c.req.path === "")',
+  },
+  {
     bug: "a reused id overwrites a link",
     file: "src/library/queries/insert-item.sql",
     from: "do nothing",

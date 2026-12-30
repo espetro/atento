@@ -2,13 +2,17 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createRouter } from "@chttp/router";
 import type { App, CtxCore } from "@chttp/router";
 import * as v from "valibot";
-import { Edit, embedOf, isLookup, ItemId, parseSave, Revision } from "../domain/item.ts";
+import { Edit, embedOf, isLookup, ItemId, PageEvent, parseSave, Revision } from "../domain/item.ts";
 import type { Item } from "../domain/item.ts";
 import type { Library } from "../domain/library.ts";
 import { PAGE, PAGE_POLICY } from "./page.ts";
 
 const PAGE_SIZE = 200;
 const Shown = v.object({ ids: v.array(ItemId) });
+const Log = v.object({
+  session: v.pipe(v.string(), v.maxLength(40)),
+  events: v.pipe(v.array(PageEvent), v.maxLength(100)),
+});
 
 const digest = (text: string): Buffer => createHash("sha256").update(text).digest();
 
@@ -24,9 +28,6 @@ const parseJson = (text: string): unknown => {
 const describe = (item: Item): object =>
   Object.assign({ lookup: isLookup(item.url), embed: embedOf(item.url) }, item);
 
-const refuse = (c: CtxCore, status: number, error: string): CtxCore =>
-  c.status(status).json({ error });
-
 export type AppOptions = {
   readonly library: Library;
   readonly token: string;
@@ -38,6 +39,32 @@ export const createApp = (options: AppOptions): App => {
   if (token.length < 32) throw new Error("The access token must be at least 32 characters.");
   const expected = digest(`Bearer ${token}`);
   const app = createRouter();
+
+  /** A refusal is part of the story of a fault. Requests without the token are not recorded. */
+  const refuse = (c: CtxCore, status: number, error: string): CtxCore => {
+    if (status !== 401 && status !== 404) {
+      const detail = `${status} ${c.req.path}: ${error}`;
+      library.note([{ at: now(), source: "hub", kind: "refused", itemId: null, detail }]);
+    }
+    return c.status(status).json({ error });
+  };
+
+  // The router also sends "method not allowed" this way, which is not a fault.
+  app.onError((error: unknown, c: CtxCore) => {
+    if (error instanceof Error && "allow" in error && typeof error.allow === "string") {
+      c.header("allow", error.allow);
+      c.status(405).json({ error: "method not allowed" });
+      return;
+    }
+    const detail = `${c.req.path}: ${error instanceof Error ? error.stack : String(error)}`;
+    console.error(detail);
+    try {
+      library.note([{ at: now(), source: "hub", kind: "error", itemId: null, detail }]);
+    } catch {
+      // The library may be what failed. The line above is then the only record.
+    }
+    c.status(500).json({ error: "the hub failed" });
+  });
 
   const authorised = (c: CtxCore): boolean =>
     timingSafeEqual(digest(c.req.header("authorization") ?? ""), expected);
@@ -111,6 +138,31 @@ export const createApp = (options: AppOptions): App => {
     if (!shown.success) return refuse(c, 400, "expected ids");
     library.shown(shown.output.ids, now());
     return c.json({ ok: true });
+  });
+
+  app.post("/v1/log", (c: CtxCore) => {
+    if (!authorised(c)) return refuse(c, 401, "unauthorised");
+    const log = v.safeParse(Log, parseJson(c.req.body()));
+    if (!log.success) return refuse(c, 400, "expected a session and events");
+    library.note(
+      log.output.events.map((event) => ({
+        at: event.at,
+        source: "page" as const,
+        kind: event.kind,
+        itemId: event.itemId ?? null,
+        detail: `${log.output.session} ${event.detail}`,
+      })),
+    );
+    return c.json({ ok: true });
+  });
+
+  app.get("/v1/events", (c: CtxCore) => {
+    if (!authorised(c)) return refuse(c, 401, "unauthorised");
+    const since = c.req.query("since") ?? "0";
+    if (!/^\d{1,15}$/.test(since)) return refuse(c, 400, "since must be a number");
+    c.header("cache-control", "no-store");
+    const events = library.events(Number(since), PAGE_SIZE);
+    return c.json({ events, next: events.at(-1)?.seq ?? Number(since) });
   });
 
   app.notFound((c: CtxCore) => refuse(c, 404, "not found"));
