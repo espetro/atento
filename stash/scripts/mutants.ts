@@ -18,6 +18,12 @@ type Mutant = {
 
 const MUTANTS: readonly Mutant[] = [
   {
+    bug: "a cover sizes its own box from the viewport, and its words vanish on a wide screen",
+    file: "src/web/ui/cover.css",
+    from: "padding: 9%;",
+    to: "padding: 9cqw;",
+  },
+  {
     bug: "the proxy reaches this machine",
     file: "scripts/public-proxy.ts",
     from: '["127.0.0.0", 8],',
@@ -38,8 +44,8 @@ const MUTANTS: readonly Mutant[] = [
   {
     bug: "what unpacking found is not sent to other devices",
     file: "src/library/queries/set-preview.sql",
-    from: "unpacked_at = :at, revision = (select last_revision + 1 from history)",
-    to: "unpacked_at = :at",
+    from: "gone = :gone, revision = (select last_revision + 1 from history)",
+    to: "gone = :gone",
     regenerate: true,
   },
   {
@@ -242,9 +248,33 @@ const MUTANTS: readonly Mutant[] = [
   },
   {
     bug: "the page changes without being rebuilt",
-    file: "src/web/triage.ts",
-    from: "const BATCH = 60;",
-    to: "const BATCH = 61;",
+    file: "src/web/app/library.ts",
+    from: "const BATCH = 40;",
+    to: "const BATCH = 41;",
+  },
+  {
+    bug: "search pages and dead links are dealt",
+    file: "src/domain/review.ts",
+    from: "open.filter((item) => !isSetAside(item))",
+    to: "open.filter(() => true)",
+  },
+  {
+    bug: "a day asks for more than the quota",
+    file: "src/domain/review.ts",
+    from: "Math.max(0, ask.quota - done)",
+    to: "DECK_SIZE",
+  },
+  {
+    bug: "not now comes back at once",
+    file: "src/domain/review.ts",
+    from: "laterUntil: now + LATER_MS",
+    to: "laterUntil: 0",
+  },
+  {
+    bug: "an undone decision still counts towards the day",
+    file: "src/library/sqlite.ts",
+    from: "undecided ? 0 : at",
+    to: "at",
   },
   {
     bug: "the domain does I/O",

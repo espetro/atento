@@ -1,0 +1,36 @@
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--quiet);
+}
+.field input,
+.field textarea,
+.search-box,
+.login input {
+  width: 100%;
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  padding: 11px 14px;
+}
+.field textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+.search-box {
+  border-radius: var(--r-pill);
+  padding: 15px 20px;
+  margin-bottom: 18px;
+}
+.login {
+  display: grid;
+  gap: 12px;
+  max-width: 360px;
+  margin: 18vh auto;
+  padding: 0 20px;
+}

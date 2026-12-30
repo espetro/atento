@@ -1,0 +1,211 @@
+/* Artwork. Sizes follow the box, so one cover works as a thumbnail and as a full card. */
+.cover {
+  container-type: size;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  /* A container cannot measure itself: cq units here would mean the viewport. */
+  padding: 9%;
+  background: var(--a);
+  color: var(--b);
+  text-align: left;
+}
+.cover > * {
+  position: relative;
+  z-index: 1;
+}
+.cover > * + * {
+  margin-top: 4cqw;
+}
+.cover-host {
+  font: 600 4.6cqw var(--sans);
+  opacity: 0.75;
+}
+.cover-title {
+  font: 500 10.5cqw/1.08 var(--serif);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.cover-lines {
+  display: grid;
+  gap: 3cqw;
+}
+.cover > .cover-lines {
+  margin-top: 6cqw;
+}
+.cover-lines i {
+  display: block;
+  height: 1.8cqw;
+  border-radius: 9px;
+  width: 62%;
+  background: currentColor;
+  opacity: 0.28;
+}
+.cover-lines i:nth-child(2) {
+  width: 46%;
+}
+.cover-lines i:nth-child(3) {
+  width: 54%;
+}
+.cover > .cover-shape {
+  position: absolute;
+  z-index: 0;
+}
+.cover > .cover-play {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: 18cqw;
+  height: 18cqw;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+}
+
+.cover-code {
+  --a: #0d1117;
+  --b: #e6edf3;
+}
+.cover-code .cover-title {
+  font-family: ui-monospace, monospace;
+  font-weight: 700;
+  font-size: 9cqw;
+}
+.cover-code .cover-lines {
+  padding: 6cqw;
+  border: 1px solid #30363d;
+  border-radius: 4cqw;
+  background: #161b22;
+}
+.cover-code .cover-lines i {
+  opacity: 1;
+  background: #79c0ff;
+}
+.cover-code .cover-lines i:nth-child(3n + 1) {
+  background: #ff7b72;
+  width: 40%;
+}
+.cover-code .cover-lines i:nth-child(3n) {
+  background: #d2a8ff;
+  width: 70%;
+  margin-left: 8%;
+}
+
+.cover-reading {
+  --a: #f4efe4;
+  --b: #1d1a16;
+}
+.cover-reading.tone-1 {
+  --a: #e8efe9;
+}
+.cover-reading.tone-2 {
+  --a: #f3e9ee;
+}
+.cover-reading > .cover-shape {
+  right: -8cqw;
+  bottom: -14cqw;
+  width: 62cqw;
+  height: 62cqw;
+  border-radius: 50%;
+  background: #d9a441;
+  box-shadow: -34cqw 22cqw 0 8cqw #355e52;
+}
+
+.cover-video {
+  --a: #8ecae6;
+  --b: #0f2830;
+}
+.cover-video.tone-1 {
+  --a: #f4b393;
+}
+.cover-video.tone-2 {
+  --a: #b9c6f2;
+}
+.cover-video > .cover-shape {
+  inset: 46% 0 0;
+  background: #264653;
+  clip-path: polygon(0 62%, 28% 8%, 47% 52%, 67% 0, 100% 66%, 100% 100%, 0 100%);
+}
+
+.cover-social {
+  --a: #1f3a5f;
+  --b: #f5f7fb;
+}
+.cover-social.tone-1 {
+  --a: #5b2a86;
+}
+.cover-social.tone-2 {
+  --a: #14514a;
+}
+.cover-social > .cover-shape {
+  right: 8cqw;
+  bottom: 8cqw;
+  width: 26cqw;
+  height: 26cqw;
+  border-radius: 50% 50% 8% 50%;
+  background: rgb(255 255 255 / 0.16);
+}
+
+.cover-jobs {
+  --a: #3a3ad6;
+  --b: #fff;
+}
+.cover-jobs.tone-1 {
+  --a: #8a3b12;
+}
+.cover-jobs.tone-2 {
+  --a: #0f5f73;
+}
+.cover-jobs .cover-title {
+  font-family: var(--sans);
+  font-weight: 700;
+}
+.cover-jobs > .cover-shape {
+  right: 9cqw;
+  bottom: 9cqw;
+  width: 20cqw;
+  height: 20cqw;
+  border-radius: 6cqw;
+  background: #fff;
+  opacity: 0.9;
+}
+
+.cover-things {
+  --a: #e4ded2;
+  --b: #1c1c1c;
+}
+.cover-things.tone-1 {
+  --a: #dfe3e8;
+}
+.cover-things.tone-2 {
+  --a: #efdfd6;
+}
+.cover-things > .cover-shape {
+  left: 22%;
+  bottom: 10cqw;
+  width: 56%;
+  height: 36cqw;
+  border-radius: 8cqw;
+  background: #2b2d33;
+  box-shadow: inset 0 0 0 7cqw #3a3d45;
+}
+
+.shot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}

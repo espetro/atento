@@ -15,7 +15,13 @@ const main = async (): Promise<void> => {
   // Disposed in reverse: the server drains before the library closes.
   using library = new SqliteLibrary(config.databasePath);
   const shots = new ShotFiles(config.shotsPath);
-  const app = createApp({ library, shots, token: config.token, now: () => Date.now() });
+  const app = createApp({
+    library,
+    shots,
+    token: config.token,
+    quota: config.quota,
+    now: () => Date.now(),
+  });
   await using server = await HubServer.listen(app, config.host, config.port);
   console.log(`Stash hub listening on http://${config.host}:${server.port}`);
   await stopRequested();

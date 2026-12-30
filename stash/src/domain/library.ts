@@ -54,7 +54,10 @@ export interface Library {
   save(save: Save, receivedAt: number): SaveOutcome;
   changesSince(revision: Revision, limit: number): ChangePage;
   /** Null when there is no such item. A change that alters nothing does not take a revision. */
-  edit(edit: Edit): Item | null;
+  edit(edit: Edit, at: number): Item | null;
+  find(id: ItemId): Item | null;
+  /** Everything undecided, and everything decided since then. */
+  forReview(since: number): readonly Item[];
   /** Records when the owner was first offered these. Not part of the history. */
   shown(ids: readonly ItemId[], at: number): void;
 }

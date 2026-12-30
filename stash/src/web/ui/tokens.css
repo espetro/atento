@@ -1,0 +1,54 @@
+/* Every colour, face, radius and curve. Components use these names and no raw values of their own,
+   except the placeholder covers, which are artwork. */
+@font-face {
+  font-family: "Newsreader";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2");
+}
+@font-face {
+  font-family: "Figtree";
+  font-weight: 300 900;
+  font-display: swap;
+  src: url("@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2");
+}
+@font-face {
+  font-family: "Bricolage";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2");
+}
+
+:root {
+  color-scheme: light dark;
+  --wall: light-dark(#ecebe7, #111113);
+  --paper: light-dark(#ffffff, #1b1b1e);
+  --ink: light-dark(#161618, #f2f1ee);
+  --quiet: light-dark(#5f5e64, #a3a1a9);
+  --line: light-dark(#d9d7d1, #2c2c31);
+  --accent: light-dark(#7a2338, #e79aaa);
+  --glass: light-dark(rgb(255 255 255 / 0.74), rgb(34 34 38 / 0.72));
+  --stage: light-dark(#4a1226, #2a0a16);
+  --onstage: #fff1f2;
+  --card: #fff7ef;
+  --cardink: #241016;
+  --keep: #178a4c;
+  --drop: #d93a30;
+  --later: #a86a00;
+  --hand: #4a57e0;
+
+  --serif: "Newsreader", Georgia, serif;
+  --sans: "Figtree", system-ui, sans-serif;
+  --play: "Bricolage", "Figtree", system-ui, sans-serif;
+
+  --r-s: 12px;
+  --r-m: 18px;
+  --r-l: 30px;
+  --r-pill: 999px;
+
+  --spring: cubic-bezier(0.2, 0.9, 0.25, 1.15);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --fast: 180ms;
+  --slow: 450ms;
+  --lift: 0 14px 30px -18px rgb(0 0 0 / 0.45);
+}

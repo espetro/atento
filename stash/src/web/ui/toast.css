@@ -1,0 +1,27 @@
+.toast {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  translate: -50% 0;
+  top: max(12px, env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: calc(100% - 32px);
+  padding: 8px 10px 8px 18px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--wall);
+  font-weight: 500;
+  box-shadow: var(--lift);
+  animation: rise 0.3s var(--ease) backwards;
+}
+.toast span {
+  padding: 4px 8px 4px 0;
+}
+.toast-undo {
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: var(--r-pill);
+  background: rgb(128 128 128 / 0.35);
+}

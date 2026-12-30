@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import * as v from "valibot";
-import { ItemId, Revision, State, Timestamp, WebUrl } from "../domain/item.ts";
+import { isGone, ItemId, Revision, State, Timestamp, WebUrl } from "../domain/item.ts";
 import type { Edit, Item, Preview, Save } from "../domain/item.ts";
 import type { ChangePage, Hit, Library, LogEvent, Note, SaveOutcome } from "../domain/library.ts";
 import {
@@ -11,6 +11,7 @@ import {
   insertEvent,
   insertItem,
   markShown,
+  reviewItems,
   searchItems,
   setPageText,
   setPreview,
@@ -34,6 +35,9 @@ const StoredItem = v.object({
   frames: v.number(),
   shots: v.number(),
   unpacked_at: v.number(),
+  decided_at: v.number(),
+  later_until: v.number(),
+  gone: v.number(),
 });
 const Source = v.picklist(["library", "hub", "page"]);
 const toEvent = ({ item_id, source, ...rest }: EventsSinceRow): LogEvent => ({
@@ -59,6 +63,9 @@ const toItem = (row: unknown): Item => {
     frames: stored.frames === 1,
     shots: stored.shots,
     unpackedAt: stored.unpacked_at,
+    decidedAt: stored.decided_at,
+    laterUntil: stored.later_until,
+    gone: stored.gone === 1,
   };
 };
 
@@ -106,25 +113,39 @@ export class SqliteLibrary implements Library {
     return { items, next, more: rows.length > limit };
   }
 
-  edit(edit: Edit): Item | null {
-    const row = getItem(this.#db, { id: edit.id });
-    if (row === null) return null;
-    const before = toItem(row);
+  find(id: ItemId): Item | null {
+    const row = getItem(this.#db, { id });
+    return row === null ? null : toItem(row);
+  }
+
+  forReview(since: number): readonly Item[] {
+    return reviewItems(this.#db, { since }).map(toItem);
+  }
+
+  edit(edit: Edit, at: number): Item | null {
+    const before = this.find(edit.id);
+    if (before === null) return null;
     const next = {
       id: edit.id,
       state: edit.state ?? before.state,
       title: edit.title ?? before.title,
       note: edit.note ?? before.note,
       tags: edit.tags ?? before.tags,
+      laterUntil: edit.laterUntil ?? before.laterUntil,
     };
     const same =
       next.state === before.state &&
       next.title === before.title &&
       next.note === before.note &&
-      next.tags === before.tags;
+      next.tags === before.tags &&
+      next.laterUntil === before.laterUntil;
     if (same) return before;
-    updateItem(this.#db, next);
-    return toItem(getItem(this.#db, { id: edit.id }));
+    // Deciding, or changing one's mind, dates the decision. Putting it back undated takes it off the day.
+    const moved = next.state !== before.state || next.laterUntil !== before.laterUntil;
+    const undecided = next.state === "inbox" && next.laterUntil <= at;
+    const decidedAt = moved ? (undecided ? 0 : at) : before.decidedAt;
+    updateItem(this.#db, { ...next, decidedAt });
+    return this.find(edit.id);
   }
 
   unpacked(preview: Preview, at: number): boolean {
@@ -133,6 +154,7 @@ export class SqliteLibrary implements Library {
       pageTitle: preview.title,
       pageDescription: preview.description,
       frames: preview.frames ? 1 : 0,
+      gone: isGone(preview.error) ? 1 : 0,
       shots: preview.shots.length,
       at,
     });

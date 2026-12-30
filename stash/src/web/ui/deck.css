@@ -1,0 +1,95 @@
+.deck {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--r-l);
+  background: var(--card);
+  color: var(--cardink);
+  box-shadow: 0 30px 50px -24px rgb(0 0 0 / 0.6);
+  transition:
+    transform var(--slow) var(--spring),
+    opacity 0.35s;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.play-media {
+  flex: 1;
+  min-height: 0;
+  pointer-events: none;
+}
+.play-text {
+  padding: 14px 20px 20px;
+}
+.play-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #7a2338;
+}
+.play h2 {
+  font: 800 24px/1.12 var(--play);
+  letter-spacing: -0.02em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.play-about {
+  margin-top: 6px;
+  font-size: 14px;
+  opacity: 0.75;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.stamp {
+  position: absolute;
+  padding: 4px 16px;
+  border: 5px solid currentColor;
+  border-radius: 14px;
+  background: var(--card);
+  font: 800 32px var(--play);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.stamp-keep {
+  top: 28px;
+  left: 22px;
+  color: var(--keep);
+  rotate: -14deg;
+}
+.stamp-discard {
+  top: 28px;
+  right: 22px;
+  color: var(--drop);
+  rotate: 14deg;
+}
+.stamp-hand {
+  bottom: 150px;
+  left: 50%;
+  translate: -50% 0;
+  color: var(--hand);
+  rotate: -4deg;
+}
+.stamp-later {
+  top: 28px;
+  left: 50%;
+  translate: -50% 0;
+  color: var(--later);
+  rotate: 4deg;
+}

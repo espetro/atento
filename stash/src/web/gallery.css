@@ -1,0 +1,33 @@
+@import "./ui/index.css";
+.gallery-part {
+  display: grid;
+  gap: 14px;
+  margin-top: 34px;
+}
+.gallery-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.gallery-cover {
+  width: 170px;
+  height: 220px;
+  border-radius: var(--r-m);
+  overflow: hidden;
+}
+.gallery-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  border-radius: var(--r-l);
+  background: var(--stage);
+  color: var(--onstage);
+  max-width: 420px;
+}
+.gallery-deck {
+  height: 540px;
+}
+.gallery-part .nav {
+  position: static;
+}
