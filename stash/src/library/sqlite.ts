@@ -2,8 +2,18 @@ import { DatabaseSync } from "node:sqlite";
 import * as v from "valibot";
 import { ItemId, Revision, State, Timestamp, WebUrl } from "../domain/item.ts";
 import type { Edit, Item, Save } from "../domain/item.ts";
-import type { ChangePage, Library, SaveOutcome } from "../domain/library.ts";
-import { changesSince, findItem, getItem, insertItem, markShown, updateItem } from "./queries.ts";
+import type { ChangePage, Library, LogEvent, Note, SaveOutcome } from "../domain/library.ts";
+import {
+  changesSince,
+  eventsSince,
+  findItem,
+  getItem,
+  insertEvent,
+  insertItem,
+  markShown,
+  updateItem,
+} from "./queries.ts";
+import type { EventsSinceRow } from "./queries.ts";
 import { migrate } from "./schema.ts";
 
 const StoredItem = v.object({
@@ -17,6 +27,13 @@ const StoredItem = v.object({
   note: v.string(),
   tags: v.string(),
 });
+const Source = v.picklist(["library", "hub", "page"]);
+const toEvent = ({ item_id, source, ...rest }: EventsSinceRow): LogEvent => ({
+  ...rest,
+  source: v.parse(Source, source),
+  itemId: item_id,
+});
+
 const toItem = (row: unknown): Item => {
   const stored = v.parse(StoredItem, row);
   return {
@@ -91,6 +108,14 @@ export class SqliteLibrary implements Library {
 
   shown(ids: readonly ItemId[], at: number): void {
     for (const id of ids) markShown(this.#db, { id, at });
+  }
+
+  note(notes: readonly Note[]): void {
+    for (const entry of notes) insertEvent(this.#db, entry);
+  }
+
+  events(since: number, limit: number): readonly LogEvent[] {
+    return eventsSince(this.#db, { seq: since, limit }).map(toEvent);
   }
 
   [Symbol.dispose](): void {

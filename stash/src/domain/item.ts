@@ -158,3 +158,12 @@ export type Item = {
   /** Comma separated, as typed. */
   readonly tags: string;
 };
+
+/** Something the page saw: an action, or an error. Kept so that a fault can be traced afterwards. */
+export const PageEvent = v.object({
+  at: v.pipe(v.number(), v.safeInteger()),
+  kind: v.pipe(v.string(), v.maxLength(40)),
+  itemId: v.optional(ItemId),
+  detail: v.pipe(v.string(), v.maxLength(2000)),
+});
+export type PageEvent = v.InferOutput<typeof PageEvent>;

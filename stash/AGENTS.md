@@ -50,6 +50,16 @@ The hub's `/` is the triage page. Sign in once with the token. Left discards, ri
 - Previews are the sites' own embeds (Instagram, YouTube, X, LinkedIn), loaded by the browser from those sites. `embedOf` in `src/domain/item.ts` builds the address; the page never frames a saved link itself.
 - A new host that gets an embed needs a line in `embedOf` and in the CSP's `frame-src` in `src/http/page.ts`.
 
+## When something went wrong
+
+Read the audit log first. Every change to an item is in it with the row before and after, written by database triggers in the same transaction, so a change cannot happen without its event. It also holds what was pressed on the page, page errors, refused requests and crashes in the hub. Events are never edited or deleted.
+
+- `pnpm history` shows the last 50 events, `--item <id>` everything about one item, `--errors` refusals and errors.
+- `pnpm history --replay /tmp/then.db --until <seq>` rebuilds the library as it was after that event. To reproduce a fault, take the number before it, point a hub at the result (`STASH_DATA_DIR`) and repeat the action.
+- A running hub answers `GET /v1/events?since=<seq>` with the same events, 200 at a time.
+- Library events from before the log existed are one `item.baseline` per item.
+- A migration that adds a column to `items` must recreate the three `events_` triggers, or the column is missing from the log and from replays.
+
 ## Native build (scriptc 0.6.0)
 
 A program can build and still throw at runtime, so only the tests against the binary count.

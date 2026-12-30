@@ -23,15 +23,13 @@ const KINDS = {
 const Field = v.object({
   name: v.string(),
   type: v.object({ kind: v.picklist(["string", "integer"]) }),
-  nullable: v.optional(v.literal(false)),
+  nullable: v.optional(v.boolean()),
 });
 type Field = v.InferOutput<typeof Field>;
-/** A parameter for a column that may be null. We never pass null, so it is typed as the value. */
-const Param = v.object({ ...Field.entries, nullable: v.optional(v.boolean()) });
 const Query = v.object({
   file: v.string(),
   sql: v.string(),
-  params: v.array(Param),
+  params: v.array(Field),
   result: v.object({
     cardinality: v.picklist(["none", "one", "at_most_one", "many"]),
     columns: v.array(Field),
@@ -63,8 +61,15 @@ const analyse = (): readonly Query[] => {
   }
 };
 
-const shape = (fields: readonly Pick<Field, "name" | "type">[]): string =>
-  `{ ${fields.map(({ name, type }) => `readonly ${name}: ${KINDS[type.kind].type}`).join("; ")} }`;
+const typeOf = ({ type, nullable }: Field): string =>
+  `${KINDS[type.kind].type}${nullable === true ? " | null" : ""}`;
+const shape = (fields: readonly Field[]): string =>
+  `{ ${fields.map((field) => `readonly ${field.name}: ${typeOf(field)}`).join("; ")} }`;
+const checkOf = ({ name, type, nullable }: Field): string => {
+  const value = `row["${name}"]`;
+  const checked = `${KINDS[type.kind].check}(${value})`;
+  return `${name}: ${nullable === true ? `${value} === null ? null : ` : ""}${checked}`;
+};
 
 const render = ({ file, sql, params, result }: Query): string => {
   const name = basename(file, ".sql").replaceAll(/-(\w)/g, (_, letter: string) =>
@@ -78,7 +83,7 @@ const render = ({ file, sql, params, result }: Query): string => {
   if (result.cardinality === "none") {
     return `/** Returns how many rows changed. */\n${head("number")} Number(${call("run")}.changes);`;
   }
-  const row = `{ ${result.columns.map((c) => `${c.name}: ${KINDS[c.type.kind].check}(row["${c.name}"])`).join(", ")} }`;
+  const row = `{ ${result.columns.map(checkOf).join(", ")} }`;
   const type = `export type ${Row} = ${shape(result.columns)};`;
   if (result.cardinality === "many") {
     return `${type}\n${head(`${Row}[]`)} ${call("all")}.map((row) => (${row}));`;

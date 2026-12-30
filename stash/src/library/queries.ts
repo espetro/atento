@@ -34,6 +34,36 @@ export const changesSince = (
       tags: asText(row["tags"]),
     }));
 
+export type EventsSinceRow = {
+  readonly seq: number;
+  readonly at: number;
+  readonly source: string;
+  readonly kind: string;
+  readonly item_id: string | null;
+  readonly before: string | null;
+  readonly after: string | null;
+  readonly detail: string;
+};
+export const eventsSince = (
+  db: DatabaseSync,
+  params: { readonly seq: number; readonly limit: number },
+): EventsSinceRow[] =>
+  db
+    .prepare(
+      "select seq, at, source, kind, item_id, before, after, detail\nfrom events\nwhere seq > ?\norder by seq\nlimit ?",
+    )
+    .all(params.seq, params.limit)
+    .map((row) => ({
+      seq: asInteger(row["seq"]),
+      at: asInteger(row["at"]),
+      source: asText(row["source"]),
+      kind: asText(row["kind"]),
+      item_id: row["item_id"] === null ? null : asText(row["item_id"]),
+      before: row["before"] === null ? null : asText(row["before"]),
+      after: row["after"] === null ? null : asText(row["after"]),
+      detail: asText(row["detail"]),
+    }));
+
 export type FindItemRow = { readonly url: string; readonly revision: number };
 export const findItem = (db: DatabaseSync, params: { readonly id: string }): FindItemRow | null => {
   const row = db.prepare("select url, revision from items where id = ?").get(params.id);
@@ -73,6 +103,23 @@ export const getItem = (db: DatabaseSync, params: { readonly id: string }): GetI
 };
 
 /** Returns how many rows changed. */
+export const insertEvent = (
+  db: DatabaseSync,
+  params: {
+    readonly at: number;
+    readonly source: string;
+    readonly kind: string;
+    readonly itemId: string | null;
+    readonly detail: string;
+  },
+): number =>
+  Number(
+    db
+      .prepare("insert into events (at, source, kind, item_id, detail)\nvalues (?, ?, ?, ?, ?)")
+      .run(params.at, params.source, params.kind, params.itemId, params.detail).changes,
+  );
+
+/** Returns how many rows changed. */
 export const insertItem = (
   db: DatabaseSync,
   params: {
@@ -93,7 +140,7 @@ export const insertItem = (
 /** Returns how many rows changed. */
 export const markShown = (
   db: DatabaseSync,
-  params: { readonly at: number; readonly id: string },
+  params: { readonly at: number | null; readonly id: string },
 ): number =>
   Number(
     db

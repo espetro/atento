@@ -19,6 +19,7 @@
     "gate:accept": "node scripts/native-coverage.ts --accept",
     "build": "scriptc build src/main.ts -o bin/stash-hub",
     "page": "node scripts/page.ts",
+    "history": "node scripts/history.ts",
     "queries": "node scripts/queries.ts",
     "shortcut": "node shortcut/build.ts",
     "start": "node src/main.ts",

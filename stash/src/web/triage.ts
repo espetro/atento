@@ -46,6 +46,36 @@ let cursor = 0;
 let currentId = "";
 let dirty = false;
 
+/** What the hub has not yet been told. Kept while it cannot be reached. */
+const unsent: { at: number; kind: string; itemId: string | undefined; detail: string }[] = [];
+const session = Date.now().toString(36);
+let sending = false;
+
+const flush = async (): Promise<void> => {
+  const token = localStorage.getItem("stash-token");
+  if (sending || unsent.length === 0 || token === null) return;
+  sending = true;
+  const events = unsent.slice(0, 100);
+  try {
+    const reply = await fetch("/v1/log", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: JSON.stringify({ session, events }),
+    });
+    // A refused batch would be refused again, so it goes too.
+    if (reply.status < 500) unsent.splice(0, events.length);
+  } catch {
+    // The next poll tries again.
+  }
+  sending = false;
+};
+/** Tells the hub what was pressed or what broke, so that a fault can be followed afterwards. */
+const record = (kind: "action" | "error", detail: string, itemId = currentId): void => {
+  unsent.push({ at: Date.now(), kind, itemId: itemId || undefined, detail: detail.slice(0, 1900) });
+  if (unsent.length > 500) unsent.shift();
+  void flush();
+};
+
 const element = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
   text = "",
@@ -130,6 +160,7 @@ const saveForm = async (): Promise<void> => {
     await change(item.id, edit);
     say("Saved.");
   } catch (error) {
+    record("error", `save failed: ${String(error)}`, item.id);
     dirty = currentId === item.id;
     say(`Not saved. ${String(error)}`);
   }
@@ -286,6 +317,7 @@ const decide = async (state: State): Promise<void> => {
   if (item === undefined || item.state === state) return;
   await saveForm();
   const before = item.state;
+  record("action", `${before} to ${state}`, item.id);
   // Show the next one at once; the hub's answer follows.
   items.set(item.id, { ...(current() ?? item), state });
   currentId = "";
@@ -295,6 +327,7 @@ const decide = async (state: State): Promise<void> => {
     undo.push({ id: item.id, state: before });
     say(state === "kept" ? "Kept." : state === "discarded" ? "Discarded." : "Back in triage.");
   } catch (error) {
+    record("error", `decision not saved: ${String(error)}`, item.id);
     items.set(item.id, item);
     say(`Not saved. ${String(error)}`);
   }
@@ -304,6 +337,7 @@ const decide = async (state: State): Promise<void> => {
 const revert = async (): Promise<void> => {
   const last = undo.pop();
   if (last === undefined) return say("Nothing to undo.");
+  record("action", `undo, back to ${last.state}`, last.id);
   try {
     await saveForm();
     await change(last.id, { state: last.state });
@@ -315,6 +349,7 @@ const revert = async (): Promise<void> => {
     for (const field of FIELDS) inputs[field].value = item?.[field] ?? "";
     say("Undone.");
   } catch (error) {
+    record("error", `undo failed: ${String(error)}`, last.id);
     undo.push(last);
     say(`Not undone. ${String(error)}`);
   }
@@ -342,11 +377,19 @@ const load = async (): Promise<void> => {
 const poll = async (): Promise<void> => {
   try {
     await load();
+    await flush();
   } catch (error) {
     say(`The hub did not answer. Retrying. ${String(error)}`);
   }
   setTimeout(() => void poll(), 5000);
 };
+
+window.addEventListener("error", (event) => {
+  record("error", `${event.message} at ${event.lineno}:${event.colno}`);
+});
+window.addEventListener("unhandledrejection", (event) => {
+  record("error", `unhandled: ${String(event.reason)}`);
+});
 
 login.addEventListener("submit", (event) => {
   event.preventDefault();

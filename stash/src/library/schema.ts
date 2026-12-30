@@ -42,6 +42,37 @@ export const MIGRATIONS: readonly string[] = [
    ALTER TABLE items ADD COLUMN note TEXT NOT NULL DEFAULT '';
    ALTER TABLE items ADD COLUMN tags TEXT NOT NULL DEFAULT '';
    ALTER TABLE items ADD COLUMN first_shown_at INTEGER`,
+
+  // The audit log. Triggers write it, so no change to an item can be committed without its event.
+  // A later migration that adds a column must drop and recreate these triggers with it.
+  `CREATE TABLE events (
+     seq INTEGER PRIMARY KEY AUTOINCREMENT,
+     at INTEGER NOT NULL,
+     source TEXT NOT NULL CHECK (source IN ('library', 'hub', 'page')),
+     kind TEXT NOT NULL,
+     item_id TEXT,
+     before TEXT,
+     after TEXT,
+     detail TEXT NOT NULL DEFAULT ''
+   ) STRICT;
+   CREATE INDEX events_item ON events (item_id, seq);
+   INSERT INTO events (at, source, kind, item_id, after)
+     SELECT CAST(unixepoch('subsec') * 1000 AS INTEGER), 'library', 'item.baseline', id, json_object('id', items.id, 'url', items.url, 'saved_at', items.saved_at, 'received_at', items.received_at, 'revision', items.revision, 'state', items.state, 'title', items.title, 'note', items.note, 'tags', items.tags, 'first_shown_at', items.first_shown_at)
+     FROM items ORDER BY revision;
+   CREATE TRIGGER events_insert AFTER INSERT ON items BEGIN
+     INSERT INTO events (at, source, kind, item_id, after)
+     VALUES (CAST(unixepoch('subsec') * 1000 AS INTEGER), 'library', 'item.saved', NEW.id, json_object('id', NEW.id, 'url', NEW.url, 'saved_at', NEW.saved_at, 'received_at', NEW.received_at, 'revision', NEW.revision, 'state', NEW.state, 'title', NEW.title, 'note', NEW.note, 'tags', NEW.tags, 'first_shown_at', NEW.first_shown_at));
+   END;
+   CREATE TRIGGER events_update AFTER UPDATE ON items BEGIN
+     INSERT INTO events (at, source, kind, item_id, before, after)
+     VALUES (CAST(unixepoch('subsec') * 1000 AS INTEGER), 'library',
+       CASE WHEN OLD.revision = NEW.revision THEN 'item.shown' ELSE 'item.changed' END,
+       NEW.id, json_object('id', OLD.id, 'url', OLD.url, 'saved_at', OLD.saved_at, 'received_at', OLD.received_at, 'revision', OLD.revision, 'state', OLD.state, 'title', OLD.title, 'note', OLD.note, 'tags', OLD.tags, 'first_shown_at', OLD.first_shown_at), json_object('id', NEW.id, 'url', NEW.url, 'saved_at', NEW.saved_at, 'received_at', NEW.received_at, 'revision', NEW.revision, 'state', NEW.state, 'title', NEW.title, 'note', NEW.note, 'tags', NEW.tags, 'first_shown_at', NEW.first_shown_at));
+   END;
+   CREATE TRIGGER events_delete AFTER DELETE ON items BEGIN
+     INSERT INTO events (at, source, kind, item_id, before)
+     VALUES (CAST(unixepoch('subsec') * 1000 AS INTEGER), 'library', 'item.deleted', OLD.id, json_object('id', OLD.id, 'url', OLD.url, 'saved_at', OLD.saved_at, 'received_at', OLD.received_at, 'revision', OLD.revision, 'state', OLD.state, 'title', OLD.title, 'note', OLD.note, 'tags', OLD.tags, 'first_shown_at', OLD.first_shown_at));
+   END`,
 ];
 
 const Version = v.object({ user_version: v.number() });
