@@ -168,6 +168,32 @@ export const markShown = (
       .run(params.at, params.id).changes,
   );
 
+export type SearchItemsRow = { readonly id: string | null; readonly snippet: string | null };
+export const searchItems = (
+  db: DatabaseSync,
+  params: { readonly query: string; readonly limit: number },
+): SearchItemsRow[] =>
+  db
+    .prepare(
+      "select cast(id as text) as id, cast(snippet(search, 7, '', '', '…', 12) as text) as snippet\nfrom search\nwhere search match cast(? as text)\norder by bm25(search)\nlimit cast(? as integer)",
+    )
+    .all(params.query, params.limit)
+    .map((row) => ({
+      id: row["id"] === null ? null : asText(row["id"]),
+      snippet: row["snippet"] === null ? null : asText(row["snippet"]),
+    }));
+
+/** Returns how many rows changed. */
+export const setPageText = (
+  db: DatabaseSync,
+  params: { readonly text: string; readonly id: string },
+): number =>
+  Number(
+    db
+      .prepare("update search\nset text = cast(? as text)\nwhere id = cast(? as text)")
+      .run(params.text, params.id).changes,
+  );
+
 /** Returns how many rows changed. */
 export const setPreview = (
   db: DatabaseSync,

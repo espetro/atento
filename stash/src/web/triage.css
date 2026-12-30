@@ -177,6 +177,10 @@ progress {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+#list .found {
+  font-style: italic;
+  white-space: normal;
+}
 .lookup {
   opacity: 0.75;
 }

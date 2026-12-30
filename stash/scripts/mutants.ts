@@ -43,6 +43,25 @@ const MUTANTS: readonly Mutant[] = [
     regenerate: true,
   },
   {
+    bug: "typed words are read as search syntax",
+    file: "src/library/sqlite.ts",
+    from: `.map((word) => \`"\${word.replaceAll('"', '""')}"*\`)`,
+    to: ".map((word) => word)",
+  },
+  {
+    bug: "an edit leaves the search index as it was",
+    file: "src/library/schema.ts",
+    from: "UPDATE OF url, title, tags, note, page_title, page_description ON items",
+    to: "UPDATE OF url ON items",
+    regenerate: true,
+  },
+  {
+    bug: "the page's words are not indexed",
+    file: "src/library/sqlite.ts",
+    from: "setPageText(this.#db, { id: preview.id, text: preview.text });",
+    to: 'setPageText(this.#db, { id: preview.id, text: "" });',
+  },
+  {
     bug: "a change is missing from the log",
     file: "src/library/schema.ts",
     from: "END`,\n];",
