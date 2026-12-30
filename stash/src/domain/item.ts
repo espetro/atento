@@ -189,6 +189,8 @@ export const Preview = v.object({
   id: ItemId,
   title: text(500),
   description: text(2000),
+  /** The words on the page, for search. */
+  text: v.optional(text(20_000), ""),
   frames: v.boolean(),
   shots: v.pipe(
     v.array(

@@ -96,6 +96,26 @@ export const MIGRATIONS: readonly string[] = [
      INSERT INTO events (at, source, kind, item_id, before)
      VALUES (CAST(unixepoch('subsec') * 1000 AS INTEGER), 'library', 'item.deleted', OLD.id, json_object('id', OLD.id, 'url', OLD.url, 'saved_at', OLD.saved_at, 'received_at', OLD.received_at, 'revision', OLD.revision, 'state', OLD.state, 'title', OLD.title, 'note', OLD.note, 'tags', OLD.tags, 'first_shown_at', OLD.first_shown_at, 'page_title', OLD.page_title, 'page_description', OLD.page_description, 'frames', OLD.frames, 'shots', OLD.shots, 'unpacked_at', OLD.unpacked_at));
    END`,
+  // Full-text search. The index follows items through triggers. Page text lives only here: unpacking
+  // can fetch it again, and it would swell the audit log, so it is not an items column.
+  `CREATE VIRTUAL TABLE search USING fts5(
+     id UNINDEXED, url, title, tags, note, page_title, page_description, text,
+     tokenize = "unicode61 remove_diacritics 2"
+   );
+   INSERT INTO search (id, url, title, tags, note, page_title, page_description, text)
+     SELECT id, url, title, tags, note, page_title, page_description, '' FROM items;
+   CREATE TRIGGER search_insert AFTER INSERT ON items BEGIN
+     INSERT INTO search (id, url, title, tags, note, page_title, page_description, text)
+     VALUES (NEW.id, NEW.url, NEW.title, NEW.tags, NEW.note, NEW.page_title, NEW.page_description, '');
+   END;
+   CREATE TRIGGER search_update AFTER UPDATE OF url, title, tags, note, page_title, page_description ON items BEGIN
+     UPDATE search SET url = NEW.url, title = NEW.title, tags = NEW.tags, note = NEW.note,
+       page_title = NEW.page_title, page_description = NEW.page_description
+     WHERE id = NEW.id;
+   END;
+   CREATE TRIGGER search_delete AFTER DELETE ON items BEGIN
+     DELETE FROM search WHERE id = OLD.id;
+   END`,
 ];
 
 const Version = v.object({ user_version: v.number() });

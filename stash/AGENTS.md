@@ -52,10 +52,11 @@ The hub's `/` is the triage page. Sign in once with the token. Left discards, ri
 
 ## Previews
 
-`pnpm unpack` fetches the title, description and up to three screenshots of each untriaged link that has none, using the Chrome on this Mac with an empty profile. It runs beside the hub and hands results to `POST /v1/preview`. It takes a few seconds a link; `--limit 20` tries a few.
+`pnpm unpack` fetches the title, description, text and up to three screenshots of each untriaged link that has none, using the Chrome on this Mac with an empty profile. It runs beside the hub and hands results to `POST /v1/preview`. It takes a few seconds a link; `--limit 20` tries a few.
 
 - Lookups and links that could act when opened (unsubscribe, verify, reset, sign in, or a token in the address) are never opened. See `isPrivateLink`.
 - Chrome reaches the network only through `scripts/public-proxy.ts`, which refuses every address that is not public. Do not give it another route.
+- The page's visible text goes into the search index and nowhere else: not the audit log, not `/v1/changes`. A replayed library has none; unpack again.
 - A failed link is marked done, with the reason in the log (`pnpm history --errors`).
 - Screenshots are in `previews/` in the data folder and are not backed up: unpack again to remake them.
 
@@ -67,7 +68,7 @@ Read the audit log first. Every change to an item is in it with the row before a
 - `pnpm history --replay /tmp/then.db --until <seq>` rebuilds the library as it was after that event. To reproduce a fault, take the number before it, point a hub at the result (`STASH_DATA_DIR`) and repeat the action.
 - A running hub answers `GET /v1/events?since=<seq>` with the same events, 200 at a time.
 - Library events from before the log existed are one `item.baseline` per item.
-- A migration that adds a column to `items` must recreate the three `events_` triggers, or the column is missing from the log and from replays.
+- A migration that adds a column to `items` must recreate the three `events_` triggers, or the column is missing from the log and from replays. A column worth searching also goes into the `search` table and its triggers.
 
 ## Native build (scriptc 0.6.0)
 

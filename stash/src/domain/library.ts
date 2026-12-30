@@ -13,6 +13,9 @@ export type ChangePage = {
   readonly more: boolean;
 };
 
+/** An item the full-text index matched, with the words around the match in its page text. */
+export type Hit = { readonly id: string; readonly snippet: string };
+
 /** One line of the audit log. `library` events are changes to items; the rest is context. */
 export type LogEvent = {
   readonly seq: number;
@@ -44,6 +47,8 @@ export interface Library {
   /** Records what unpacking found. False when there is no such item. */
   unpacked(preview: Preview, at: number): boolean;
   note(notes: readonly Note[]): void;
+  /** Every word must start a word somewhere in the item or its page. Best match first. */
+  search(words: string, limit: number): readonly Hit[];
   events(since: number, limit: number): readonly LogEvent[];
   /** Returns only once the save would survive a crash. */
   save(save: Save, receivedAt: number): SaveOutcome;

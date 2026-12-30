@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import * as v from "valibot";
 import { ItemId, Revision, State, Timestamp, WebUrl } from "../domain/item.ts";
 import type { Edit, Item, Preview, Save } from "../domain/item.ts";
-import type { ChangePage, Library, LogEvent, Note, SaveOutcome } from "../domain/library.ts";
+import type { ChangePage, Hit, Library, LogEvent, Note, SaveOutcome } from "../domain/library.ts";
 import {
   changesSince,
   eventsSince,
@@ -11,6 +11,8 @@ import {
   insertEvent,
   insertItem,
   markShown,
+  searchItems,
+  setPageText,
   setPreview,
   updateItem,
 } from "./queries.ts";
@@ -59,6 +61,14 @@ const toItem = (row: unknown): Item => {
     unpackedAt: stored.unpacked_at,
   };
 };
+
+/** Words as FTS5 prefix phrases, so that nothing typed is read as query syntax. */
+const toQuery = (words: string): string =>
+  words
+    .split(/\s+/)
+    .filter((word) => word !== "")
+    .map((word) => `"${word.replaceAll('"', '""')}"*`)
+    .join(" ");
 
 export class SqliteLibrary implements Library {
   readonly #db: DatabaseSync;
@@ -118,16 +128,25 @@ export class SqliteLibrary implements Library {
   }
 
   unpacked(preview: Preview, at: number): boolean {
-    return (
-      setPreview(this.#db, {
-        id: preview.id,
-        pageTitle: preview.title,
-        pageDescription: preview.description,
-        frames: preview.frames ? 1 : 0,
-        shots: preview.shots.length,
-        at,
-      }) === 1
-    );
+    const found = setPreview(this.#db, {
+      id: preview.id,
+      pageTitle: preview.title,
+      pageDescription: preview.description,
+      frames: preview.frames ? 1 : 0,
+      shots: preview.shots.length,
+      at,
+    });
+    if (found === 1) setPageText(this.#db, { id: preview.id, text: preview.text });
+    return found === 1;
+  }
+
+  search(words: string, limit: number): readonly Hit[] {
+    const query = toQuery(words);
+    if (query === "") return [];
+    return searchItems(this.#db, { query, limit }).map(({ id, snippet }) => ({
+      id: id ?? "",
+      snippet: snippet ?? "",
+    }));
   }
 
   shown(ids: readonly ItemId[], at: number): void {

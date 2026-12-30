@@ -144,6 +144,23 @@ const chips = (): string[] => {
     .map(([tag]) => tag);
   return [...new Set([...used, ...STARTERS])].slice(0, 9);
 };
+/** What the hub's index found for the search box: the words of the page are only there. */
+let hits = new Map<string, string>();
+let asked = 0;
+const lookFurther = async (): Promise<void> => {
+  const words = search.value;
+  const turn = ++asked;
+  const reply: { hits: { id: string; snippet: string }[] } =
+    words.trim() === ""
+      ? { hits: [] }
+      : JSON.parse(await call(`/v1/search?q=${encodeURIComponent(words.slice(0, 200))}`));
+  // A slow answer to an earlier search must not replace a newer one.
+  if (turn !== asked) return;
+  hits = new Map(reply.hits.map((hit) => [hit.id, hit.snippet]));
+  render();
+};
+
+const wordsOf = (typed: string): string[] => typed.toLowerCase().split(/\s+/).filter(Boolean);
 const matches = (item: Entry, words: readonly string[]): boolean => {
   if (words.length === 0) return true;
   const text = [
@@ -161,10 +178,10 @@ const matches = (item: Entry, words: readonly string[]): boolean => {
 };
 /** Newest first, lookups after everything else. */
 const queue = (): Entry[] => {
-  const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = wordsOf(search.value);
   return inView()
     .filter((item) => {
-      if (!matches(item, words)) return false;
+      if (!matches(item, words) && !hits.has(item.id)) return false;
       if (source === "all") return true;
       if (source === "lookups") return item.lookup;
       return !item.lookup && hostOf(item.url) === source;
@@ -444,6 +461,11 @@ const render = (): void => {
       });
       const where = [hostOf(other.url), day, ...tagsOf(other.tags)].join(" · ");
       pick.append(element("span", nameOf(other)), element("small", where));
+      // Say why it is listed when nothing visible on the row or card holds the words.
+      const snippet = hits.get(other.id);
+      if (snippet !== undefined && snippet !== "" && !matches(other, wordsOf(search.value))) {
+        pick.append(element("small", snippet, "found"));
+      }
       row.append(pick);
       return row;
     }),
@@ -603,11 +625,17 @@ window.addEventListener("unhandledrejection", (event) => {
 
 toastUndo.addEventListener("click", () => void revert());
 search.addEventListener("input", () => {
+  hits = new Map();
   void (async () => {
     await saveForm();
     cursor = 0;
     currentId = "";
     render();
+    try {
+      await lookFurther();
+    } catch (error) {
+      say(`Page text was not searched. ${String(error)}`);
+    }
   })();
 });
 

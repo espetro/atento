@@ -138,10 +138,16 @@ const READ = `(() => {
   return JSON.stringify({
     title: meta("og:title") || document.title,
     description: meta("og:description") || meta("description"),
+    text: (document.body?.innerText ?? "").replace(/\\s+/g, " ").slice(0, 20000),
     height: document.documentElement.scrollHeight,
   });
 })()`;
-const Read = v.object({ title: v.string(), description: v.string(), height: v.number() });
+const Read = v.object({
+  title: v.string(),
+  description: v.string(),
+  text: v.string(),
+  height: v.number(),
+});
 const WIDTH = 1000;
 const HEIGHT = 750;
 
@@ -155,7 +161,13 @@ const mayFrame = (headers: Headers): boolean => {
 };
 
 type Browser = Awaited<ReturnType<typeof browser>>;
-type Preview = { title: string; description: string; frames: boolean; shots: string[] };
+type Preview = {
+  title: string;
+  description: string;
+  text: string;
+  frames: boolean;
+  shots: string[];
+};
 
 /** One link in its own context, so that nothing carries from one site to the next. */
 const visit = async ({ send, listeners }: Browser, url: string): Promise<Preview> => {
@@ -221,6 +233,8 @@ const visit = async ({ send, listeners }: Browser, url: string): Promise<Preview
       return {
         title: read.title.trim().slice(0, 500),
         description: read.description.trim().slice(0, 2000),
+        // Behind the same wall, the words of an embed site are about signing in.
+        text: embedOf(url) === null ? read.text.trim() : "",
         frames: frames && url.startsWith("https:"),
         shots,
       };
@@ -254,7 +268,7 @@ try {
     } catch (error) {
       failed += 1;
       const reason = String(error).slice(0, 300);
-      preview = { title: "", description: "", frames: false, shots: [], error: reason };
+      preview = { title: "", description: "", text: "", frames: false, shots: [], error: reason };
     }
     // oxlint-disable-next-line no-await-in-loop
     const reply = await fetch(`${hub}/v1/preview`, {

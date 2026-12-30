@@ -17,6 +17,7 @@ import type { Library, Shots } from "../domain/library.ts";
 import { PAGE, PAGE_POLICY } from "./page.ts";
 
 const PAGE_SIZE = 200;
+const SEARCH_SIZE = 500;
 const Shown = v.object({ ids: v.array(ItemId) });
 const Log = v.object({
   session: v.pipe(v.string(), v.maxLength(40)),
@@ -172,6 +173,14 @@ export const createApp = (options: AppOptions): App => {
     if (!id.success) return refuse(c, 400, "expected an id");
     c.header("cache-control", "no-store");
     return c.json({ shots: shots.read(id.output) });
+  });
+
+  app.get("/v1/search", (c: CtxCore) => {
+    if (!authorised(c)) return refuse(c, 401, "unauthorised");
+    const words = c.req.query("q") ?? "";
+    if (words.length > 200) return refuse(c, 400, "q is too long");
+    c.header("cache-control", "no-store");
+    return c.json({ hits: library.search(words, SEARCH_SIZE) });
   });
 
   app.post("/v1/log", (c: CtxCore) => {

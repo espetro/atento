@@ -32,7 +32,7 @@ The hub's `/`. One person goes through saved links quickly and decides keep or d
 
 ## Search
 
-`/` focuses it. Every word must appear in the title, address, tags or note of an item in the current view. Esc clears it.
+`/` focuses it. An item in the current view is listed when every word appears in its title, address, tags, note or page description, or starts a word in the text of its page. A row found only through the page text shows the words around the match. Esc clears it.
 
 ## Baseline
 
