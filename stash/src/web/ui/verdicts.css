@@ -1,0 +1,44 @@
+.verdicts {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+.verdict {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--cardink);
+  box-shadow: 0 10px 20px -10px rgb(0 0 0 / 0.6);
+  transition: transform var(--fast) var(--spring);
+}
+.verdict:hover {
+  transform: scale(1.1);
+}
+.verdict:active {
+  transform: scale(0.86);
+}
+.verdict-keep,
+.verdict-discard {
+  width: 70px;
+  height: 70px;
+}
+.verdict-undo {
+  width: 44px;
+  height: 44px;
+}
+.verdict-keep {
+  color: var(--keep);
+}
+.verdict-discard {
+  color: var(--drop);
+}
+.verdict-later {
+  color: var(--later);
+}
+.verdict-hand {
+  color: var(--hand);
+}

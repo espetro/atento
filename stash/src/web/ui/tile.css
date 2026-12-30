@@ -1,0 +1,114 @@
+.grid {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.grid > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 20px;
+}
+.tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  text-align: left;
+  width: 100%;
+}
+.tile-media {
+  display: block;
+  aspect-ratio: 4 / 4.2;
+  border-radius: var(--r-m);
+  overflow: hidden;
+  box-shadow: var(--lift);
+  margin-bottom: 6px;
+  transition: transform 0.35s var(--spring);
+}
+.tile-media.tall {
+  aspect-ratio: 3 / 4;
+}
+.tile:hover .tile-media {
+  transform: translateY(-4px);
+}
+.tile:active .tile-media {
+  transform: scale(0.97);
+}
+.tile-title {
+  font-weight: 600;
+  line-height: 1.3;
+  padding: 0 4px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.tile-host,
+.tile-more {
+  font-size: 12px;
+  padding: 0 4px;
+  overflow-wrap: anywhere;
+}
+.themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.theme {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: var(--r-m);
+  background: var(--paper);
+  text-align: left;
+}
+.theme-media {
+  display: block;
+  width: 46px;
+  height: 46px;
+  border-radius: var(--r-s);
+  overflow: hidden;
+  flex: none;
+}
+.theme-name {
+  display: block;
+  font-weight: 600;
+}
+.theme-count {
+  display: block;
+  font-size: 12px;
+}
+.fan {
+  position: relative;
+  height: 300px;
+  margin: 14px 0 8px;
+}
+.fan > * {
+  position: absolute;
+  top: 30px;
+  width: 44%;
+  max-width: 190px;
+  height: 216px;
+  border-radius: var(--r-m);
+  overflow: hidden;
+  box-shadow: var(--lift);
+}
+.fan > :nth-child(1) {
+  left: 50%;
+  top: 8px;
+  height: 250px;
+  z-index: 2;
+  translate: -50% 0;
+  width: 52%;
+  max-width: 215px;
+}
+.fan > :nth-child(2) {
+  left: max(0px, 50% - 210px);
+  rotate: -9deg;
+}
+.fan > :nth-child(3) {
+  right: max(0px, 50% - 210px);
+  rotate: 8deg;
+}

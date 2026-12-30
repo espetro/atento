@@ -2,3 +2,5 @@ packages:
   - .
 allowBuilds:
   scriptc: true
+  # Only checks its own binary; the bundler works without it.
+  esbuild: false

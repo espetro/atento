@@ -1,0 +1,31 @@
+.brand {
+  font-size: 22px;
+}
+.today {
+  max-width: 560px;
+}
+.today-head {
+  font-size: clamp(36px, 10vw, 46px);
+  line-height: 1.05;
+}
+.today-head span {
+  display: block;
+}
+.today-go {
+  display: grid;
+  margin-top: 8px;
+}
+.themes-head {
+  font-size: 12px;
+  margin: 16px 0 8px;
+}
+/* No specificity, so a fan or a sheet can size its own pictures. */
+:where(.picture) {
+  width: 100%;
+  height: 100%;
+}
+.detail-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+}

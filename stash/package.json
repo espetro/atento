@@ -25,14 +25,19 @@
     "shortcut": "node shortcut/build.ts",
     "start": "node src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts",
+    "design": "node scripts/design.ts"
   },
   "dependencies": {
     "@chttp/router": "0.6.0",
     "valibot": "1.6.0"
   },
   "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^6.0.2",
+    "@fontsource-variable/figtree": "^6.0.0",
+    "@fontsource-variable/newsreader": "^6.0.2",
     "@types/node": "24.19.5",
+    "esbuild": "0.28.0",
     "fast-check": "5.0.1",
     "oxfmt": "0.85.0",
     "oxlint": "1.100.0",

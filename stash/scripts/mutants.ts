@@ -18,6 +18,12 @@ type Mutant = {
 
 const MUTANTS: readonly Mutant[] = [
   {
+    bug: "a cover sizes its own box from the viewport, and its words vanish on a wide screen",
+    file: "src/web/ui/cover.css",
+    from: "padding: 9%;",
+    to: "padding: 9cqw;",
+  },
+  {
     bug: "the proxy reaches this machine",
     file: "scripts/public-proxy.ts",
     from: '["127.0.0.0", 8],',
@@ -242,9 +248,9 @@ const MUTANTS: readonly Mutant[] = [
   },
   {
     bug: "the page changes without being rebuilt",
-    file: "src/web/triage.ts",
-    from: "const BATCH = 60;",
-    to: "const BATCH = 61;",
+    file: "src/web/app/library.ts",
+    from: "const BATCH = 40;",
+    to: "const BATCH = 41;",
   },
   {
     bug: "search pages and dead links are dealt",

@@ -22,7 +22,7 @@ Imports point inwards, and lint enforces it.
 
 - `src/domain`: types, validation and the `Library` interface. Pure.
 - `src/library`: storage. SQLite today. `schema.ts` has the migrations, `queries/*.sql` the queries, `queries.ts` is generated from them.
-- `src/web`: the triage page's browser code and styles. It imports only types; `tsconfig.web.json` checks it.
+- `src/web`: the review page's browser code and styles: `ui` components, `app` screens. It imports only types from the hub; `tsconfig.web.json` checks it.
 - `src/http`: routes, page and Node adapter. Knows `Library`, never SQLite.
 - `src/main.ts`: puts them together.
 - `shortcut`: the iPhone Shortcut, written in Cherri. See its README.
@@ -43,8 +43,9 @@ Imports point inwards, and lint enforces it.
 
 ## Triage
 
-The hub's `/` is the triage page. Sign in once with the token. Left discards, right keeps, down and up move, U undoes, O opens the post, E edits, 1 to 9 tag, / searches. On a phone, use the round buttons or swipe the card. The screen is described in `docs/ui/triage.md`, with its references and rubric beside it.
+The hub's `/` is the review page: Today, decks, detail, Library and search. The screens are described in `docs/ui/triage.md`, the components in `docs/ui/design-system.md`, with references and rubric beside them. Read them before changing `src/web`; `pnpm design` shows the components.
 
+- The review flow lives in `src/domain/review.ts` and knows nothing about pages, so a bot or another screen can use it: `GET /v1/deck?since=<ms the day began>` deals the next links, `POST /v1/decide {id, verdict}` records `keep`, `discard`, `later` or `hand`, and returns the edit that takes it back.
 - `POST /v1/edit` changes `state` (`inbox`, `kept`, `discarded`), `title`, `note` and `tags`. A change gets a new revision, so other devices see it in `/v1/changes`.
 - `POST /v1/shown` records when an item was first offered for triage. The 14 days before archiving are meant to count from then, so that an imported backlog does not expire unseen. Archiving and emptying the trash are not built yet.
 - Instagram, YouTube, X and LinkedIn posts show the sites' own embeds. `embedOf` in `src/domain/item.ts` builds the address.
