@@ -4,7 +4,8 @@ The hub's `/`. One person goes through saved links quickly and decides keep or d
 
 ## Layout
 
-- Wider than 62rem: three columns. Left, the queue rail: search, site chips, progress and a vertical list. Centre, the current item and its preview, with the action bar under them. Right, the floating form.
+- Wider than 80rem: three columns. Left, the queue rail: search, site chips, progress and a vertical list. Centre, the current item and its preview, with the action bar under them. Right, the floating form.
+- From 62rem to 80rem: two columns, the queue rail and the current item with its preview and action bar. The form sits under them in the second column, reached by scrolling or E.
 - 62rem and narrower: one column in this order: current item, preview, action bar (fixed to the bottom of the window), form, queue rail.
 
 ## Current item
