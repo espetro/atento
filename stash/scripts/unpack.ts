@@ -1,7 +1,7 @@
 /**
  * Fetches what is behind each untriaged link: its title, description, whether it can be framed and
  * a few screenshots, and hands them to the hub. `pnpm unpack` does the ones not done yet;
- * `--limit <n>` stops early. It uses the Chrome on this machine with an empty profile, so no
+ * `--limit <n>` stops early and `--retry` tries again the ones that gave nothing. It uses the Chrome on this machine with an empty profile, so no
  * logins, and lets it reach public addresses only.
  */
 import { spawn } from "node:child_process";
@@ -14,8 +14,11 @@ import { parseArgs } from "node:util";
 import * as v from "valibot";
 import { embedOf, isLookup, isPrivateLink } from "../src/domain/item.ts";
 import { publicProxy } from "./public-proxy.ts";
+import { fetchXPost, isXPost } from "./x-post.ts";
 
-const { values } = parseArgs({ options: { limit: { type: "string" } } });
+const { values } = parseArgs({
+  options: { limit: { type: "string" }, retry: { type: "boolean" } },
+});
 const hub = process.env["STASH_HUB_URL"] ?? "http://127.0.0.1:4780";
 const directory = process.env["STASH_DATA_DIR"] ?? join(homedir(), ".local", "share", "stash");
 const authorization = `Bearer ${readFileSync(join(directory, "token"), "utf8").trim()}`;
@@ -24,7 +27,14 @@ const chrome =
 
 const Changes = v.object({
   items: v.array(
-    v.object({ id: v.string(), url: v.string(), state: v.string(), unpackedAt: v.number() }),
+    v.object({
+      id: v.string(),
+      url: v.string(),
+      state: v.string(),
+      unpackedAt: v.number(),
+      pageTitle: v.string(),
+      shots: v.number(),
+    }),
   ),
   next: v.number(),
   more: v.boolean(),
@@ -41,7 +51,9 @@ const waiting = async (): Promise<{ id: string; url: string }[]> => {
     const page = v.parse(Changes, await reply.json());
     for (const item of page.items) {
       found.delete(item.id);
-      const wanted = item.state === "inbox" && item.unpackedAt === 0;
+      const empty = item.pageTitle === "" && item.shots === 0;
+      const done = item.unpackedAt !== 0 && !(values.retry === true && empty);
+      const wanted = item.state === "inbox" && !done;
       // Opening a sign-in or unsubscribe link could act on it, so those are left alone.
       if (wanted && !isLookup(item.url) && !isPrivateLink(item.url)) found.set(item.id, item);
     }
@@ -246,6 +258,17 @@ const visit = async ({ send, listeners }: Browser, url: string): Promise<Preview
   }
 };
 
+const xPreview = async (url: string): Promise<Preview> => {
+  const { title, words } = await fetchXPost(url);
+  return {
+    title: title.slice(0, 500),
+    description: words.slice(0, 2000),
+    text: words.slice(0, 20_000),
+    frames: false,
+    shots: [],
+  };
+};
+
 const links = (await waiting()).slice(
   0,
   values.limit === undefined ? undefined : Number(values.limit),
@@ -264,7 +287,7 @@ try {
     let preview: Preview & { error?: string };
     try {
       // oxlint-disable-next-line no-await-in-loop -- one page at a time keeps the machine usable
-      preview = await visit(chromium, link.url);
+      preview = isXPost(link.url) ? await xPreview(link.url) : await visit(chromium, link.url);
     } catch (error) {
       failed += 1;
       const reason = String(error).slice(0, 300);

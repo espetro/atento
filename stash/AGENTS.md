@@ -57,6 +57,8 @@ The hub's `/` is the triage page. Sign in once with the token. Left discards, ri
 - Lookups and links that could act when opened (unsubscribe, verify, reset, sign in, or a token in the address) are never opened. See `isPrivateLink`.
 - Chrome reaches the network only through `scripts/public-proxy.ts`, which refuses every address that is not public. Do not give it another route.
 - The page's visible text goes into the search index and nowhere else: not the audit log, not `/v1/changes`. A replayed library has none; unpack again.
+- X refuses a headless browser, so a post's author and words come from X's oEmbed endpoint instead (`scripts/x-post.ts`).
+- `--retry` tries again the links that gave neither a title nor a screenshot.
 - A failed link is marked done, with the reason in the log (`pnpm history --errors`).
 - Screenshots are in `previews/` in the data folder and are not backed up: unpack again to remake them.
 
