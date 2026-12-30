@@ -22,6 +22,10 @@ A wrapping set of pills, pressed ones filled. Seen in Tinder's preference sheet 
 
 After something leaves the list, a short message near the bottom names it and offers to undo. Seen in the New Yorker's saved stories and Cal.com (`tmp/refs/mobbin-bookmarks.png`).
 
+## A picture of the page before opening it
+
+A saved link shows what it looks like, with its title and site, so most can be judged without opening them. Seen in Karakeep's cards (`tmp/refs/karakeep-2.png`) and mymind's item view (`tmp/refs/mymind-2.png`). The buttons for the live page and the browser sit above the picture, as the owner asked.
+
 ## Applies to
 
-The triage screen: queue rail, current item, action bar and toast.
+The triage screen: queue rail, current item, preview, action bar and toast.

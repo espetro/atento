@@ -47,8 +47,17 @@ The hub's `/` is the triage page. Sign in once with the token. Left discards, ri
 
 - `POST /v1/edit` changes `state` (`inbox`, `kept`, `discarded`), `title`, `note` and `tags`. A change gets a new revision, so other devices see it in `/v1/changes`.
 - `POST /v1/shown` records when an item was first offered for triage. The 14 days before archiving are meant to count from then, so that an imported backlog does not expire unseen. Archiving and emptying the trash are not built yet.
-- Previews are the sites' own embeds (Instagram, YouTube, X, LinkedIn), loaded by the browser from those sites. `embedOf` in `src/domain/item.ts` builds the address; the page never frames a saved link itself.
-- A new host that gets an embed needs a line in `embedOf` and in the CSP's `frame-src` in `src/http/page.ts`.
+- Instagram, YouTube, X and LinkedIn posts show the sites' own embeds. `embedOf` in `src/domain/item.ts` builds the address.
+- Other sites get screenshots, and a live view on demand when the site allows framing. The live view is sandboxed, without popups or the right to move the page, and never of the hub itself.
+
+## Previews
+
+`pnpm unpack` fetches the title, description and up to three screenshots of each untriaged link that has none, using the Chrome on this Mac with an empty profile. It runs beside the hub and hands results to `POST /v1/preview`. It takes a few seconds a link; `--limit 20` tries a few.
+
+- Lookups and links that could act when opened (unsubscribe, verify, reset, sign in, or a token in the address) are never opened. See `isPrivateLink`.
+- Chrome reaches the network only through `scripts/public-proxy.ts`, which refuses every address that is not public. Do not give it another route.
+- A failed link is marked done, with the reason in the log (`pnpm history --errors`).
+- Screenshots are in `previews/` in the data folder and are not backed up: unpack again to remake them.
 
 ## When something went wrong
 

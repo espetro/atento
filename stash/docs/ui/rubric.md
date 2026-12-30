@@ -11,3 +11,4 @@ A finding is P0 when a task in the list cannot be done, P1 when it can but is sl
 7. On a phone the actions are reachable with a thumb and nothing is covered by them for good.
 8. Text is legible and aligned in light and dark, and long addresses do not break the layout.
 9. The layout follows `references.md` and `triage.md`.
+10. The preview helps decide without opening the post, and the live page and the browser are each one press away.

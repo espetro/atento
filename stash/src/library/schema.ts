@@ -73,6 +73,29 @@ export const MIGRATIONS: readonly string[] = [
      INSERT INTO events (at, source, kind, item_id, before)
      VALUES (CAST(unixepoch('subsec') * 1000 AS INTEGER), 'library', 'item.deleted', OLD.id, json_object('id', OLD.id, 'url', OLD.url, 'saved_at', OLD.saved_at, 'received_at', OLD.received_at, 'revision', OLD.revision, 'state', OLD.state, 'title', OLD.title, 'note', OLD.note, 'tags', OLD.tags, 'first_shown_at', OLD.first_shown_at));
    END`,
+  // What unpacking finds. The screenshots are files beside the library: they can be made again.
+  `ALTER TABLE items ADD COLUMN page_title TEXT NOT NULL DEFAULT '';
+   ALTER TABLE items ADD COLUMN page_description TEXT NOT NULL DEFAULT '';
+   ALTER TABLE items ADD COLUMN frames INTEGER NOT NULL DEFAULT 0 CHECK (frames IN (0, 1));
+   ALTER TABLE items ADD COLUMN shots INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE items ADD COLUMN unpacked_at INTEGER NOT NULL DEFAULT 0;
+   DROP TRIGGER events_insert;
+   DROP TRIGGER events_update;
+   DROP TRIGGER events_delete;
+   CREATE TRIGGER events_insert AFTER INSERT ON items BEGIN
+     INSERT INTO events (at, source, kind, item_id, after)
+     VALUES (CAST(unixepoch('subsec') * 1000 AS INTEGER), 'library', 'item.saved', NEW.id, json_object('id', NEW.id, 'url', NEW.url, 'saved_at', NEW.saved_at, 'received_at', NEW.received_at, 'revision', NEW.revision, 'state', NEW.state, 'title', NEW.title, 'note', NEW.note, 'tags', NEW.tags, 'first_shown_at', NEW.first_shown_at, 'page_title', NEW.page_title, 'page_description', NEW.page_description, 'frames', NEW.frames, 'shots', NEW.shots, 'unpacked_at', NEW.unpacked_at));
+   END;
+   CREATE TRIGGER events_update AFTER UPDATE ON items BEGIN
+     INSERT INTO events (at, source, kind, item_id, before, after)
+     VALUES (CAST(unixepoch('subsec') * 1000 AS INTEGER), 'library',
+       CASE WHEN OLD.revision = NEW.revision THEN 'item.shown' ELSE 'item.changed' END,
+       NEW.id, json_object('id', OLD.id, 'url', OLD.url, 'saved_at', OLD.saved_at, 'received_at', OLD.received_at, 'revision', OLD.revision, 'state', OLD.state, 'title', OLD.title, 'note', OLD.note, 'tags', OLD.tags, 'first_shown_at', OLD.first_shown_at, 'page_title', OLD.page_title, 'page_description', OLD.page_description, 'frames', OLD.frames, 'shots', OLD.shots, 'unpacked_at', OLD.unpacked_at), json_object('id', NEW.id, 'url', NEW.url, 'saved_at', NEW.saved_at, 'received_at', NEW.received_at, 'revision', NEW.revision, 'state', NEW.state, 'title', NEW.title, 'note', NEW.note, 'tags', NEW.tags, 'first_shown_at', NEW.first_shown_at, 'page_title', NEW.page_title, 'page_description', NEW.page_description, 'frames', NEW.frames, 'shots', NEW.shots, 'unpacked_at', NEW.unpacked_at));
+   END;
+   CREATE TRIGGER events_delete AFTER DELETE ON items BEGIN
+     INSERT INTO events (at, source, kind, item_id, before)
+     VALUES (CAST(unixepoch('subsec') * 1000 AS INTEGER), 'library', 'item.deleted', OLD.id, json_object('id', OLD.id, 'url', OLD.url, 'saved_at', OLD.saved_at, 'received_at', OLD.received_at, 'revision', OLD.revision, 'state', OLD.state, 'title', OLD.title, 'note', OLD.note, 'tags', OLD.tags, 'first_shown_at', OLD.first_shown_at, 'page_title', OLD.page_title, 'page_description', OLD.page_description, 'frames', OLD.frames, 'shots', OLD.shots, 'unpacked_at', OLD.unpacked_at));
+   END`,
 ];
 
 const Version = v.object({ user_version: v.number() });

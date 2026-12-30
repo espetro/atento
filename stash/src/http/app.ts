@@ -2,9 +2,18 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createRouter } from "@chttp/router";
 import type { App, CtxCore } from "@chttp/router";
 import * as v from "valibot";
-import { Edit, embedOf, isLookup, ItemId, PageEvent, parseSave, Revision } from "../domain/item.ts";
+import {
+  Edit,
+  embedOf,
+  isLookup,
+  ItemId,
+  PageEvent,
+  parseSave,
+  Preview,
+  Revision,
+} from "../domain/item.ts";
 import type { Item } from "../domain/item.ts";
-import type { Library } from "../domain/library.ts";
+import type { Library, Shots } from "../domain/library.ts";
 import { PAGE, PAGE_POLICY } from "./page.ts";
 
 const PAGE_SIZE = 200;
@@ -30,12 +39,13 @@ const describe = (item: Item): object =>
 
 export type AppOptions = {
   readonly library: Library;
+  readonly shots: Shots;
   readonly token: string;
   readonly now: () => number;
 };
 
 export const createApp = (options: AppOptions): App => {
-  const { library, token, now } = options;
+  const { library, shots, token, now } = options;
   if (token.length < 32) throw new Error("The access token must be at least 32 characters.");
   const expected = digest(`Bearer ${token}`);
   const app = createRouter();
@@ -138,6 +148,30 @@ export const createApp = (options: AppOptions): App => {
     if (!shown.success) return refuse(c, 400, "expected ids");
     library.shown(shown.output.ids, now());
     return c.json({ ok: true });
+  });
+
+  // Screenshots are written first, so that an item never claims ones that are not there.
+  app.post("/v1/preview", (c: CtxCore) => {
+    if (!authorised(c)) return refuse(c, 401, "unauthorised");
+    const preview = v.safeParse(Preview, parseJson(c.req.body()));
+    if (!preview.success) return refuse(c, 400, "expected an id and what was found");
+    const { id, error } = preview.output;
+    shots.write(id, preview.output.shots);
+    if (!library.unpacked(preview.output, now())) return refuse(c, 404, "no such item");
+    if (error !== undefined) {
+      library.note([
+        { at: now(), source: "hub", kind: "unpack.failed", itemId: id, detail: error },
+      ]);
+    }
+    return c.json({ ok: true });
+  });
+
+  app.get("/v1/shots", (c: CtxCore) => {
+    if (!authorised(c)) return refuse(c, 401, "unauthorised");
+    const id = v.safeParse(ItemId, c.req.query("id"));
+    if (!id.success) return refuse(c, 400, "expected an id");
+    c.header("cache-control", "no-store");
+    return c.json({ shots: shots.read(id.output) });
   });
 
   app.post("/v1/log", (c: CtxCore) => {

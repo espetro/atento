@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import * as v from "valibot";
 import { ItemId, Revision, State, Timestamp, WebUrl } from "../domain/item.ts";
-import type { Edit, Item, Save } from "../domain/item.ts";
+import type { Edit, Item, Preview, Save } from "../domain/item.ts";
 import type { ChangePage, Library, LogEvent, Note, SaveOutcome } from "../domain/library.ts";
 import {
   changesSince,
@@ -11,6 +11,7 @@ import {
   insertEvent,
   insertItem,
   markShown,
+  setPreview,
   updateItem,
 } from "./queries.ts";
 import type { EventsSinceRow } from "./queries.ts";
@@ -26,6 +27,11 @@ const StoredItem = v.object({
   title: v.string(),
   note: v.string(),
   tags: v.string(),
+  page_title: v.string(),
+  page_description: v.string(),
+  frames: v.number(),
+  shots: v.number(),
+  unpacked_at: v.number(),
 });
 const Source = v.picklist(["library", "hub", "page"]);
 const toEvent = ({ item_id, source, ...rest }: EventsSinceRow): LogEvent => ({
@@ -46,6 +52,11 @@ const toItem = (row: unknown): Item => {
     title: stored.title,
     note: stored.note,
     tags: stored.tags,
+    pageTitle: stored.page_title,
+    pageDescription: stored.page_description,
+    frames: stored.frames === 1,
+    shots: stored.shots,
+    unpackedAt: stored.unpacked_at,
   };
 };
 
@@ -104,6 +115,19 @@ export class SqliteLibrary implements Library {
     if (same) return before;
     updateItem(this.#db, next);
     return toItem(getItem(this.#db, { id: edit.id }));
+  }
+
+  unpacked(preview: Preview, at: number): boolean {
+    return (
+      setPreview(this.#db, {
+        id: preview.id,
+        pageTitle: preview.title,
+        pageDescription: preview.description,
+        frames: preview.frames ? 1 : 0,
+        shots: preview.shots.length,
+        at,
+      }) === 1
+    );
   }
 
   shown(ids: readonly ItemId[], at: number): void {

@@ -18,10 +18,35 @@ type Mutant = {
 
 const MUTANTS: readonly Mutant[] = [
   {
+    bug: "the proxy reaches this machine",
+    file: "scripts/public-proxy.ts",
+    from: '["127.0.0.0", 8],',
+    to: '["127.0.0.0", 32],',
+  },
+  {
+    bug: "a name is checked but not every address it has",
+    file: "scripts/public-proxy.ts",
+    from: 'return isIP(address) === 6 && global6.check(address, "ipv6");',
+    to: "return isIP(address) === 6;",
+  },
+  {
+    bug: "a link that unsubscribes is opened",
+    file: "src/domain/item.ts",
+    from: "if (acts.test(url.pathname)) return true;",
+    to: "if (acts.test(url.host)) return true;",
+  },
+  {
+    bug: "what unpacking found is not sent to other devices",
+    file: "src/library/queries/set-preview.sql",
+    from: "unpacked_at = :at, revision = (select last_revision + 1 from history)",
+    to: "unpacked_at = :at",
+    regenerate: true,
+  },
+  {
     bug: "a change is missing from the log",
     file: "src/library/schema.ts",
-    from: "CREATE TRIGGER events_update AFTER UPDATE ON items BEGIN",
-    to: "CREATE TRIGGER events_update AFTER UPDATE OF url ON items BEGIN",
+    from: "END`,\n];",
+    to: "END;\n   DROP TRIGGER events_update`,\n];",
   },
   {
     bug: "the log forgets the state before",

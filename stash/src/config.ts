@@ -7,6 +7,7 @@ export type Config = {
   readonly host: string;
   readonly port: number;
   readonly databasePath: string;
+  readonly shotsPath: string;
   readonly token: string;
 };
 
@@ -32,6 +33,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv): Config => {
     host: env["STASH_HOST"] ?? "127.0.0.1",
     port: readPort(env["STASH_PORT"] ?? "4780"),
     databasePath: join(directory, "library.db"),
+    shotsPath: join(directory, "previews"),
     token: env["STASH_TOKEN"] ?? readToken(join(directory, "token")),
   };
 };

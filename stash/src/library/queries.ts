@@ -12,6 +12,11 @@ export type ChangesSinceRow = {
   readonly title: string;
   readonly note: string;
   readonly tags: string;
+  readonly page_title: string;
+  readonly page_description: string;
+  readonly frames: number;
+  readonly shots: number;
+  readonly unpacked_at: number;
 };
 export const changesSince = (
   db: DatabaseSync,
@@ -19,7 +24,7 @@ export const changesSince = (
 ): ChangesSinceRow[] =>
   db
     .prepare(
-      "select id, url, saved_at, received_at, revision, state, title, note, tags\nfrom items\nwhere revision > ?\norder by revision\nlimit ?",
+      "select id, url, saved_at, received_at, revision, state, title, note, tags, page_title, page_description, frames, shots, unpacked_at\nfrom items\nwhere revision > ?\norder by revision\nlimit ?",
     )
     .all(params.revision, params.limit)
     .map((row) => ({
@@ -32,6 +37,11 @@ export const changesSince = (
       title: asText(row["title"]),
       note: asText(row["note"]),
       tags: asText(row["tags"]),
+      page_title: asText(row["page_title"]),
+      page_description: asText(row["page_description"]),
+      frames: asInteger(row["frames"]),
+      shots: asInteger(row["shots"]),
+      unpacked_at: asInteger(row["unpacked_at"]),
     }));
 
 export type EventsSinceRow = {
@@ -81,11 +91,16 @@ export type GetItemRow = {
   readonly title: string;
   readonly note: string;
   readonly tags: string;
+  readonly page_title: string;
+  readonly page_description: string;
+  readonly frames: number;
+  readonly shots: number;
+  readonly unpacked_at: number;
 };
 export const getItem = (db: DatabaseSync, params: { readonly id: string }): GetItemRow | null => {
   const row = db
     .prepare(
-      "select id, url, saved_at, received_at, revision, state, title, note, tags\nfrom items\nwhere id = ?",
+      "select id, url, saved_at, received_at, revision, state, title, note, tags, page_title, page_description, frames, shots, unpacked_at\nfrom items\nwhere id = ?",
     )
     .get(params.id);
   if (row === undefined) return null;
@@ -99,6 +114,11 @@ export const getItem = (db: DatabaseSync, params: { readonly id: string }): GetI
     title: asText(row["title"]),
     note: asText(row["note"]),
     tags: asText(row["tags"]),
+    page_title: asText(row["page_title"]),
+    page_description: asText(row["page_description"]),
+    frames: asInteger(row["frames"]),
+    shots: asInteger(row["shots"]),
+    unpacked_at: asInteger(row["unpacked_at"]),
   };
 };
 
@@ -146,6 +166,33 @@ export const markShown = (
     db
       .prepare("update items set first_shown_at = ? where id = ? and first_shown_at is null")
       .run(params.at, params.id).changes,
+  );
+
+/** Returns how many rows changed. */
+export const setPreview = (
+  db: DatabaseSync,
+  params: {
+    readonly pageTitle: string;
+    readonly pageDescription: string;
+    readonly frames: number;
+    readonly shots: number;
+    readonly at: number;
+    readonly id: string;
+  },
+): number =>
+  Number(
+    db
+      .prepare(
+        "update items\nset page_title = ?, page_description = ?, frames = ?, shots = ?,\n    unpacked_at = ?, revision = (select last_revision + 1 from history)\nwhere id = ?",
+      )
+      .run(
+        params.pageTitle,
+        params.pageDescription,
+        params.frames,
+        params.shots,
+        params.at,
+        params.id,
+      ).changes,
   );
 
 /** Returns how many rows changed. */
