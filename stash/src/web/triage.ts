@@ -8,7 +8,9 @@ import type { Item, State } from "../domain/item.ts";
 type Entry = Item & { readonly lookup: boolean; readonly embed: string | null };
 type Field = "title" | "tags" | "note";
 
-const BATCH = 12;
+const BATCH = 60;
+/** Offered while fewer tags than these are in use, so that the first press is possible. */
+const STARTERS = ["read", "try", "inspiration"];
 const FIELDS: readonly Field[] = ["title", "tags", "note"];
 const VIEWS: readonly (readonly [State, string])[] = [
   ["inbox", "Triage"],
@@ -30,6 +32,13 @@ const list = find("#list", HTMLOListElement);
 const card = find("#card", HTMLElement);
 const preview = find("#preview", HTMLElement);
 const editor = find("#editor", HTMLFormElement);
+const search = find("#search", HTMLInputElement);
+const progressText = find("#progress-text", HTMLElement);
+const progressBar = find("#progress-bar", HTMLProgressElement);
+const bar = find("#bar", HTMLElement);
+const toast = find("#toast", HTMLElement);
+const toastText = find("#toast-text", HTMLElement);
+const toastUndo = find("#toast-undo", HTMLButtonElement);
 const inputs: Record<Field, HTMLInputElement | HTMLTextAreaElement> = {
   title: find("#title", HTMLInputElement),
   tags: find("#tags", HTMLInputElement),
@@ -38,7 +47,13 @@ const inputs: Record<Field, HTMLInputElement | HTMLTextAreaElement> = {
 
 const items = new Map<string, Entry>();
 const offered = new Set<string>();
-const undo: { id: string; state: State }[] = [];
+/** What to send to take a change back. Kept across reloads; the audit log has the full story. */
+type Step = { readonly id: string; readonly back: { state: State } | { tags: string } };
+const undo: Step[] = JSON.parse(localStorage.getItem("stash-undo") ?? "[]");
+const keepUndo = (): void => {
+  localStorage.setItem("stash-undo", JSON.stringify(undo.slice(-100)));
+};
+let toastTimer = 0;
 let since = 0;
 let view: State = "inbox";
 let source = "all";
@@ -113,15 +128,41 @@ const about = (link: string): string => {
 const nameOf = (item: Entry): string => item.title || about(item.url);
 
 const inView = (): Entry[] => Array.from(items.values()).filter((item) => item.state === view);
+const tagsOf = (tags: string): string[] =>
+  tags
+    .split(",")
+    .map((tag) => tag.trim())
+    .filter((tag) => tag !== "");
+/** The tags offered as chips: the most used first. Keys 1 to 9 follow this order. */
+const chips = (): string[] => {
+  const counts = new Map<string, number>();
+  for (const item of items.values()) {
+    for (const tag of tagsOf(item.tags)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  }
+  const used = Array.from(counts)
+    .toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([tag]) => tag);
+  return [...new Set([...used, ...STARTERS])].slice(0, 9);
+};
+const matches = (item: Entry, words: readonly string[]): boolean => {
+  if (words.length === 0) return true;
+  const text = [item.title, about(item.url), item.url, item.tags, item.note]
+    .join(" ")
+    .toLowerCase();
+  return words.every((word) => text.includes(word));
+};
 /** Newest first, lookups after everything else. */
-const queue = (): Entry[] =>
-  inView()
+const queue = (): Entry[] => {
+  const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+  return inView()
     .filter((item) => {
+      if (!matches(item, words)) return false;
       if (source === "all") return true;
       if (source === "lookups") return item.lookup;
       return !item.lookup && hostOf(item.url) === source;
     })
     .toSorted((a, b) => Number(a.lookup) - Number(b.lookup) || (a.id < b.id ? 1 : -1));
+};
 const current = (): Entry | undefined => items.get(currentId);
 
 const call = async (path: string, body?: object): Promise<string> => {
@@ -142,6 +183,19 @@ const call = async (path: string, body?: object): Promise<string> => {
 
 const say = (text: string): void => {
   status.textContent = text;
+  status.className = "";
+};
+/** Says what just happened where the thumb is, with a way back. */
+const offerUndo = (text: string): void => {
+  say(text);
+  // Screen readers hear it from the status line; the eye gets the toast.
+  status.className = "unseen";
+  toastText.textContent = text;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.hidden = true;
+  }, 6000);
 };
 
 /** Sends a change and takes the hub's answer as the truth. */
@@ -185,7 +239,7 @@ const showPreview = (item: Entry | undefined): void => {
     preview.append(
       element("p", hostOf(item.url), "host"),
       element("p", about(item.url), "about"),
-      element("p", "This site has no view that can be shown here. Press O to open it.", "hint"),
+      element("p", "This site has no view that can be shown here. Use Open to see it.", "hint"),
     );
     return;
   }
@@ -200,36 +254,84 @@ const showPreview = (item: Entry | undefined): void => {
   preview.append(frame);
 };
 
+const round = (
+  icon: string,
+  name: string,
+  className: string,
+  act: () => void,
+): HTMLButtonElement => {
+  const made = element("button", "", `round ${className}`);
+  made.type = "button";
+  const sign = element("span", icon, "icon");
+  sign.setAttribute("aria-hidden", "true");
+  made.append(sign, element("span", name, "name"));
+  made.addEventListener("click", act);
+  return made;
+};
+
+const openPost = (): void => {
+  const item = current();
+  if (item === undefined || !/^https?:/i.test(item.url)) return;
+  record("action", "open", item.id);
+  window.open(item.url, "_blank", "noopener,noreferrer");
+};
+
+const showBar = (item: Entry | undefined): void => {
+  const undoButton = round("↺", "Undo", "small", () => void revert());
+  if (item === undefined) {
+    bar.replaceChildren(undoButton);
+    return;
+  }
+  const choices =
+    view === "inbox"
+      ? [
+          round("✕", "Discard", "discard", () => void decide("discarded")),
+          round("↓", "Later", "small", () => void move(1)),
+          round("✓", "Keep", "keep", () => void decide("kept")),
+        ]
+      : [round("⤺", "Back to triage", "keep", () => void decide("inbox"))];
+  bar.replaceChildren(undoButton, ...choices, round("↗", "Open", "small", openPost));
+};
+
 const showCard = (item: Entry | undefined, total: number): void => {
   card.replaceChildren();
   editor.hidden = item === undefined;
+  showBar(item);
   if (item === undefined) {
-    card.append(element("p", view === "inbox" ? "Nothing left to triage here." : "Nothing here."));
+    const nothing =
+      search.value !== ""
+        ? "Nothing here matches the search."
+        : view === "inbox"
+          ? "Nothing left to triage here."
+          : "Nothing here.";
+    card.append(element("p", nothing));
     return;
   }
   const link = element("a", item.url, "url");
   if (/^https?:/i.test(item.url)) link.href = item.url;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
-  const actions = element("div", "", "actions");
-  if (view === "inbox") {
-    actions.append(
-      button("← Discard", false, () => void decide("discarded")),
-      button("Keep →", false, () => void decide("kept")),
-      button("Later ↓", false, () => void move(1)),
-    );
-  } else {
-    actions.append(button("Back to triage", false, () => void decide("inbox")));
-  }
-  actions.append(button("Undo (U)", false, () => void revert()));
+  const tags = element("div", "", "tags");
+  tags.setAttribute("role", "group");
+  tags.setAttribute("aria-label", "Tags");
+  const own = tagsOf(item.tags);
+  tags.append(...chips().map((tag) => button(tag, own.includes(tag), () => void toggleTag(tag))));
   card.append(
     element("p", `${cursor + 1} of ${total}`, "count"),
     element("p", item.lookup ? `${hostOf(item.url)} · lookup` : hostOf(item.url), "host"),
     element("h2", nameOf(item)),
     link,
     element("p", `Saved ${new Date(item.savedAt).toLocaleString()}`, "count"),
-    actions,
+    tags,
   );
+};
+
+const showProgress = (): void => {
+  const total = items.size;
+  const left = Array.from(items.values()).filter((item) => item.state === "inbox").length;
+  progressText.textContent = `${total - left} of ${total} decided`;
+  progressBar.max = Math.max(1, total);
+  progressBar.value = total - left;
 };
 
 const showSources = (): void => {
@@ -243,11 +345,11 @@ const showSources = (): void => {
   const top = Array.from(counts)
     .toSorted((a, b) => b[1] - a[1])
     .slice(0, 8);
-  const chips: [string, string][] = [["all", `All ${all.length}`]];
-  for (const [host, count] of top) chips.push([host, `${host} ${count}`]);
-  if (lookups > 0) chips.push(["lookups", `Lookups ${lookups}`]);
+  const filters: [string, string][] = [["all", `All ${all.length}`]];
+  for (const [host, count] of top) filters.push([host, `${host} ${count}`]);
+  if (lookups > 0) filters.push(["lookups", `Lookups ${lookups}`]);
   sources.replaceChildren(
-    ...chips.map(([key, label]) => button(label, key === source, () => void choose(view, key))),
+    ...filters.map(([key, label]) => button(label, key === source, () => void choose(view, key))),
   );
 };
 
@@ -267,19 +369,35 @@ const render = (): void => {
     }),
   );
   showSources();
+  showProgress();
 
-  const first = Math.max(0, cursor - 1);
+  // Keep some rows above the current one, so that the list can be read back.
+  const first = Math.max(0, cursor - 20);
   const batch = all.slice(first, first + BATCH);
   list.replaceChildren(
     ...batch.map((other, n) => {
       const row = element("li", "", other.lookup ? "lookup" : "");
       const pick = button("", other.id === currentId, () => void move(first + n - cursor));
-      pick.append(element("small", hostOf(other.url)), element("span", nameOf(other)));
+      const day = new Date(other.savedAt).toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+      });
+      const where = [hostOf(other.url), day, ...tagsOf(other.tags)].join(" · ");
+      pick.append(element("span", nameOf(other)), element("small", where));
       row.append(pick);
       return row;
     }),
   );
-  if (view === "inbox") offer(batch);
+  // Scroll the rail only: scrolling the row into view would also move the page on a phone.
+  const row = list.children[cursor - first];
+  if (row instanceof HTMLElement) {
+    const top = row.offsetTop - list.offsetTop;
+    if (top < list.scrollTop || top + row.offsetHeight > list.scrollTop + list.clientHeight) {
+      list.scrollTop = top - list.clientHeight / 3;
+    }
+  }
+  // Only what has been on screen counts as offered.
+  if (view === "inbox") offer(all.slice(Math.max(0, cursor - 1), cursor + 11));
 
   showCard(item, all.length);
   showPreview(item);
@@ -324,8 +442,11 @@ const decide = async (state: State): Promise<void> => {
   render();
   try {
     await change(item.id, { state });
-    undo.push({ id: item.id, state: before });
-    say(state === "kept" ? "Kept." : state === "discarded" ? "Discarded." : "Back in triage.");
+    undo.push({ id: item.id, back: { state: before } });
+    keepUndo();
+    offerUndo(
+      state === "kept" ? "Kept." : state === "discarded" ? "Discarded." : "Back in triage.",
+    );
   } catch (error) {
     record("error", `decision not saved: ${String(error)}`, item.id);
     items.set(item.id, item);
@@ -334,19 +455,48 @@ const decide = async (state: State): Promise<void> => {
   render();
 };
 
+const fill = (): void => {
+  const item = current();
+  for (const field of FIELDS) inputs[field].value = item?.[field] ?? "";
+};
+
+const toggleTag = async (tag: string): Promise<void> => {
+  await saveForm();
+  const item = current();
+  if (item === undefined) return;
+  const own = tagsOf(item.tags);
+  const had = own.includes(tag);
+  const tags = (had ? own.filter((other) => other !== tag) : [...own, tag]).join(", ");
+  if (tags.length > 500) return say("Too many tags.");
+  record("action", `${had ? "remove" : "add"} tag ${tag}`, item.id);
+  try {
+    await change(item.id, { tags });
+    undo.push({ id: item.id, back: { tags: item.tags } });
+    keepUndo();
+    render();
+    fill();
+    offerUndo(had ? `Removed ${tag}.` : `Tagged ${tag}.`);
+  } catch (error) {
+    record("error", `tag not saved: ${String(error)}`, item.id);
+    say(`Not saved. ${String(error)}`);
+  }
+};
+
 const revert = async (): Promise<void> => {
   const last = undo.pop();
   if (last === undefined) return say("Nothing to undo.");
-  record("action", `undo, back to ${last.state}`, last.id);
+  toast.hidden = true;
+  record("action", `undo, back to ${JSON.stringify(last.back)}`, last.id);
   try {
     await saveForm();
-    await change(last.id, { state: last.state });
-    view = last.state;
+    await change(last.id, last.back);
+    keepUndo();
+    view = items.get(last.id)?.state ?? view;
     source = "all";
+    search.value = "";
     currentId = last.id;
     render();
-    const item = current();
-    for (const field of FIELDS) inputs[field].value = item?.[field] ?? "";
+    fill();
     say("Undone.");
   } catch (error) {
     record("error", `undo failed: ${String(error)}`, last.id);
@@ -391,6 +541,16 @@ window.addEventListener("unhandledrejection", (event) => {
   record("error", `unhandled: ${String(event.reason)}`);
 });
 
+toastUndo.addEventListener("click", () => void revert());
+search.addEventListener("input", () => {
+  void (async () => {
+    await saveForm();
+    cursor = 0;
+    currentId = "";
+    render();
+  })();
+});
+
 login.addEventListener("submit", (event) => {
   event.preventDefault();
   const token = new FormData(login).get("token");
@@ -413,22 +573,27 @@ document.addEventListener("keydown", (event) => {
   if (app.hidden || event.metaKey || event.ctrlKey || event.altKey) return;
   const target = event.target;
   if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
-    if (event.key === "Escape") target.blur();
+    if (event.key !== "Escape") return;
+    if (target === search && search.value !== "") {
+      event.preventDefault();
+      search.value = "";
+      search.dispatchEvent(new Event("input"));
+    }
+    target.blur();
     return;
   }
-  const item = current();
   const keys: Record<string, () => void> = {
     ArrowLeft: () => void (view === "inbox" && decide("discarded")),
     ArrowRight: () => void (view === "inbox" && decide("kept")),
     ArrowDown: () => void move(1),
     ArrowUp: () => void move(-1),
     u: () => void revert(),
-    o: () => {
-      if (item !== undefined) window.open(item.url, "_blank", "noopener,noreferrer");
-    },
+    o: openPost,
+    "/": () => search.focus(),
     e: () => inputs.title.focus(),
   };
-  const act = keys[event.key];
+  const tag = /^[1-9]$/.test(event.key) ? chips()[Number(event.key) - 1] : undefined;
+  const act = tag === undefined ? keys[event.key] : (): void => void toggleTag(tag);
   if (act === undefined) return;
   event.preventDefault();
   // A held key must not throw away a row of links.
