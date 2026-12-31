@@ -12,6 +12,7 @@ The self-hostable program that holds the library, receives saves, serves changes
 - `pnpm queries`: rewrites `src/library/queries.ts` after a change to a `.sql` file or a migration.
 - `pnpm page`: rewrites `src/http/assets.ts` after a change in `src/web`.
 - `pnpm shortcut`: compiles and signs the iPhone Shortcut on a Mac.
+- `android/`: the Android share app, plain Kotlin. `./gradlew assembleDebug` inside it; APKs ship as artifacts of the Android workflow, never built locally for release.
 - `pnpm hooks:install`: runs the gate before a push that changes this folder.
 
 CI runs `gate` and `mutants` on Linux and macOS.
